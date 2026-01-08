@@ -1,0 +1,23 @@
+{
+    "vcpkg.target.defaultTriplet": "x86-mingw-dynamic",
+    "vcpkg.target.hostTriplet": "x86-mingw-dynamic",
+    "vcpkg.target.useStaticLib": false,
+    "cmake.configureArgs": [
+        "-DVCPKG_TARGET_TRIPLET=x86-mingw-dynamic"
+    ],
+
+    "clangd.arguments": [
+    "--background-index",             // 后台建立索引，提高跳转速度
+    "--clang-tidy",                   // 开启静态检查
+    "--completion-style=detailed",    // 更详细的补全信息
+    "--header-insertion=never",       // 防止它乱帮你加 include
+    "--compile-commands-dir=build",   // 告诉它 json 文件在 build 文件夹里
+    // 非常重要：让 clangd 信任并读取 Qt 编译器的系统路径
+    "--query-driver=F:/IDE/QT/*/mingw*/bin/g++*,F:/IDE/QT/*/msvc*/bin/cl.exe*" 
+],
+    "cmake.configureSettings": {
+        "CMAKE_TOOLCHAIN_FILE": "F:/tools/CppTool/vcpkg/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_TARGET_TRIPLET": "x64-mingw-dynamic",
+        "VCPKG_HOST_TRIPLET": "x64-mingw-dynamic"
+    }
+}

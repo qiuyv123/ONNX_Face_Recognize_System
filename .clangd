@@ -1,0 +1,5 @@
+# .clangd 文件内容
+Index:
+  Background: Build
+CompileFlags:
+  Add: [-DQT_NO_KEYWORDS] # 如果你在 CMake 里定义了，这里也要加上
