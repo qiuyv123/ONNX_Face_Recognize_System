@@ -6,17 +6,22 @@
 
 #include "Camera.h"
 class ThreadCapture {
-  ThreadCapture(Camera camera) {}
+public:
+  ThreadCapture(Camera &cam) : _camera(cam) {}
 
-  void update() {}
-  void read() {}
+  void update();
 
-  void stop(){}
+  void stop();
+
+private:
+  cv::Mat frame;
+
+  Camera &_camera;
+
+  bool stream_status = false;
 };
 
 class VideoStreamCreater {
-  std::vector<ThreadCapture> capture_create(std::vector<Camera> &camera_list) {}
-
-  
+public:
+  std::vector<ThreadCapture> capture_create(std::vector<Camera> &camera_list);
 };
-

@@ -1,23 +1,45 @@
 {
-    "vcpkg.target.defaultTriplet": "x86-mingw-dynamic",
-    "vcpkg.target.hostTriplet": "x86-mingw-dynamic",
+    "cmake.generator": "Ninja",
+    "vcpkg.target.defaultTriplet": "x64-windows",
+    "vcpkg.target.hostTriplet": "x64-windows",
     "vcpkg.target.useStaticLib": false,
     "cmake.configureArgs": [
-        "-DVCPKG_TARGET_TRIPLET=x86-mingw-dynamic"
+        "-DVCPKG_TARGET_TRIPLET=x64-windows",
+        "-DVCPKG_APPLOCAL_DEPS=ON",
+        "-DX_VCPKG_APPLOCAL_DEPS_INSTALL=ON",
+        "-DVCPKG_MANIFEST_MODE=ON"
     ],
-
     "clangd.arguments": [
-    "--background-index",             // 后台建立索引，提高跳转速度
-    "--clang-tidy",                   // 开启静态检查
-    "--completion-style=detailed",    // 更详细的补全信息
-    "--header-insertion=never",       // 防止它乱帮你加 include
-    "--compile-commands-dir=build",   // 告诉它 json 文件在 build 文件夹里
-    // 非常重要：让 clangd 信任并读取 Qt 编译器的系统路径
-    "--query-driver=F:/IDE/QT/*/mingw*/bin/g++*,F:/IDE/QT/*/msvc*/bin/cl.exe*" 
-],
+        "--background-index",
+        "--clang-tidy",
+        "--completion-style=detailed",
+        "--header-insertion=never",
+        "--compile-commands-dir=build"
+    ],
+    "cmake.debugConfig": {
+        "environment": [
+            {
+                "name": "PATH",
+                // 将 Qt 的 bin 和 ONNX 的 lib 拼接到系统 PATH 后面
+                "value": "${env:PATH};F:/IDE/QT/6.8.3/msvc2022_64/bin;F:/tools/CppTool/Other_Libs/onnxruntime-win-x64-gpu-1.23.2/lib"
+            },
+            {
+                // 显式指定 Qt 平台插件路径，防止找不到 qwindows.dll
+                "name": "QT_QPA_PLATFORM_PLUGIN_PATH",
+                "value": "F:/IDE/QT/6.8.3/msvc2022_64/plugins/platforms"
+            }
+        ],
+        // 告诉它用 Windows 的调试器，而不是 GDB
+        "type": "cppvsdbg"
+    },
     "cmake.configureSettings": {
-        "CMAKE_TOOLCHAIN_FILE": "F:/tools/CppTool/vcpkg/scripts/buildsystems/vcpkg.cmake",
-        "VCPKG_TARGET_TRIPLET": "x64-mingw-dynamic",
-        "VCPKG_HOST_TRIPLET": "x64-mingw-dynamic"
-    }
+        "VCPKG_HOST_TRIPLET": "x64-windows",
+        "CMAKE_MAKE_PROGRAM": "F:/IDE/QT/Tools/Ninja/ninja.exe",
+        "CMAKE_PREFIX_PATH": "F:/IDE/QT/6.8.3/msvc2022_64",
+        "CMAKE_TOOLCHAIN_FILE": "F:/tools/CppTool/vcpkg/scripts/buildsystems/vcpkg.cmake"
+    },
+    "vcpkg.target.useManifest": true,
+    "vcpkg.general.enable": true,
+    "vcpkg.target.installDependencies": true,
+    "vcpkg.target.preferSystemLibs": false
 }

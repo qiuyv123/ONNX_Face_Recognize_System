@@ -1,5 +1,5 @@
-#include "common\include\Config_Loader.h"
-
+﻿#include "Config_Loader.h"
+#include "Algorithm/Camera.h"
 std::vector<Camera> ConfigLoader::yaml_camera_praser(std::string yaml_path) {
   std::vector<Camera> cameras_list;
 
@@ -57,15 +57,15 @@ std::map<std::string, std::string> yaml_model_parser(std::string yaml_path) {
   return model_map;
 }
 
-int main() {
+/*int main() {
   ConfigLoader praser = ConfigLoader();
 
   std::vector<Camera> camera_list =
-      praser.yaml_camera_praser("config/coinfig.yaml");
+      praser.yaml_camera_praser("config/config.yaml");
 
   for (auto i : camera_list) {
     i.show_status();
   }
 
   return 0;
-}
+}*/

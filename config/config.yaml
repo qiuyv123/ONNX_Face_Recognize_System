@@ -1,14 +1,14 @@
 cameras:
-    - id: 1
-      name: "笔记本前置"
+    - id: 0
+      name: "notebook"
       ip: "0"
-      location: "显示器左"
+      location: "screen left"
       status: "online"
 
-    - id: 0
-      name: "罗技摄像头"
+    - id: 1
+      name: "logic"
       ip: "0"
-      location: "显示器下"
+      location: "screen below"
       status: "online"
 
 

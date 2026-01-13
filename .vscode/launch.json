@@ -1,6 +1,27 @@
 {
     "configurations": [
         {
+            "name": "调试 (强制环境注入)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/bin/appFace_reco.exe",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [
+                {
+                    "name": "PATH",
+                    "value": "${env:PATH};F:/IDE/QT/6.8.3/msvc2022_64/bin;F:/tools/CppTool/Other_Libs/onnxruntime-win-x64-gpu-1.23.2/lib"
+                },
+                {
+                    "name": "QT_QPA_PLATFORM_PLUGIN_PATH",
+                    "value": "F:/IDE/QT/6.8.3/msvc2022_64/plugins/platforms"
+                }
+            ],
+            "console": "externalTerminal",
+            "visualizerFile": "c:\\Users\\qiuyv\\AppData\\Roaming\\Code\\User\\workspaceStorage\\d5e97d46fbe628d061c359f45507c0b6\\tonka3000.qtvsctools\\qt.natvis.xml"
+        },
+        {
             "type": "cmake",
             "request": "launch",
             "name": "Debug portfile(s)",

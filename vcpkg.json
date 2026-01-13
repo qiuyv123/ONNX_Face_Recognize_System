@@ -1,7 +1,17 @@
 {
+    "name": "face-reco",
+    "version": "0.1.0",
     "dependencies": [
-    "boost-asio",
-    "yaml-cpp",
-    "opencv4"
-  ]
+        "boost-asio",
+        "boost-system",
+        "yaml-cpp",
+        {
+            "name": "opencv",
+            "features": [
+                "dnn",
+                "jpeg",
+                "png"
+            ]
+        }
+    ]
 }
