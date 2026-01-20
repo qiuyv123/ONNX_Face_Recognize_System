@@ -2,7 +2,6 @@ cmake_minimum_required(VERSION 3.16)
 
 set(CMAKE_PREFIX_PATH "F:/IDE/QT/6.8.3/msvc2022_64" ${CMAKE_PREFIX_PATH})
 
-
 project(Face_reco VERSION 0.1 LANGUAGES CXX)
 
 if(MSVC)
@@ -12,9 +11,10 @@ endif()
 # --- 1. 基础配置 ---
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 # 开启 Qt 自动化工具 (MOC/RCC 等)
 set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON) 
+set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
 # 设置 VCPKG 变量 (如果不使用 vcpkg manifest 模式)
@@ -31,7 +31,6 @@ set(SRC_DIR "${COMMON_DIR}/src")
 set(INCLUDE_DIR "${COMMON_DIR}/include")
 set(QML_DIR "${COMMON_DIR}/qml")
 
-
 # 第三方库路径
 set(ORT_CUDA_ROOT "F:/tools/CppTool/Other_Libs/onnxruntime-win-x64-gpu-1.23.2")
 set(ORT_ROOT "F:/tools/CppTool/Other_Libs/onnxruntime-win-x64-1.23.2")
@@ -43,7 +42,7 @@ endif()
 
 # --- 3. 查找依赖包 ---
 # 合并 Qt6 查找，避免重复调用导致变量覆盖或混乱
-find_package(Qt6 6.4 REQUIRED COMPONENTS Quick Gui Widgets) 
+find_package(Qt6 6.4 REQUIRED COMPONENTS Quick Gui Widgets)
 find_package(Boost REQUIRED COMPONENTS system)
 find_package(yaml-cpp CONFIG REQUIRED)
 find_package(OpenCV REQUIRED)
@@ -57,14 +56,13 @@ qt_add_executable(appFace_reco
     "${SRC_DIR}/Algorithm/Cameras.cpp"
 )
 
-
 qt_add_qml_module(appFace_reco
     URI Face_reco
     VERSION 1.0
     RESOURCE_PREFIX "/qt/qml"
-    
+
     QML_FILES
-        "common/qml/Main.qml"
+    "common/qml/Main.qml"
 )
 
 # --- 6. 包含目录与链接 ---
@@ -105,6 +103,6 @@ install(TARGETS appFace_reco
 qt_finalize_executable(appFace_reco)
 
 # 子目录
-#f(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test")
-#   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/test")#
-#endif()
+# f(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test")
+# add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/test")#
+# endif()
