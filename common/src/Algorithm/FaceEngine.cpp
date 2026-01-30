@@ -5,7 +5,8 @@ void onnx_engine_base::show_name() {
   std::cout << "model name is " << this->_model_name << std::endl;
 }
 
-std::string print_shape(const std::vector<std::int64_t> &Dimension_vector) {
+std::string onnx_engine_base::print_shape(
+    const std::vector<std::int64_t> &Dimension_vector) {
   std::stringstream dim_msg("");
 
   for (std::size_t i = 0; i < Dimension_vector.size(); i++) {
@@ -21,6 +22,8 @@ int onnx_engine_base::calculate_product(
   for (auto i : Dimension_vector) {
     total *= static_cast<int>(i);
   }
+
+  return total;
 }
 
 Ort::Value
@@ -65,7 +68,6 @@ void onnx_engine_base::get_input_Introspection() {
 }
 
 void onnx_engine_base::get_output_Introspection() {
-  std::vector<std::string> output_names; // 存放所有输出节点的名称
   std::cout << "Output Node Name/Shape (" << session->GetOutputCount()
             << "):" << std::endl;
 
@@ -83,10 +85,12 @@ void onnx_engine_base::get_output_Introspection() {
   }
 }
 
-std::vector<Ort::Value> onnx_engine_base::RunInference(const cv::Mat &frame) {
-  input_tensor = Preprocess(frame);
-
+std::vector<Ort::Value> onnx_engine_base::RunInference(const cv::Mat &frame,
+                                                       int64_t height,
+                                                       int64_t width) {
+  input_tensor = Preprocess(frame, height, width);
   std::vector<const char *> input_names_char(input_names.size(), nullptr);
+
   std::transform(std::begin(input_names), std::end(input_names),
                  std::begin(input_names_char),
                  [&](const std::string &str) { return str.c_str(); });
@@ -97,6 +101,11 @@ std::vector<Ort::Value> onnx_engine_base::RunInference(const cv::Mat &frame) {
                  [&](const std::string &str) { return str.c_str(); });
 
   std::vector<Ort::Value> output_tensors;
+
+  if (output_names_char.empty()) {
+    spdlog::error("错误：没有定义输出节点名称！请检查 init_model 是否成功。");
+    return {};
+  }
 
   try {
 

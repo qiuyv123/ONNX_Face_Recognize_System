@@ -1,20 +1,17 @@
 #include "Inference.h"
 
-Ort::Value MiniFASNetV2::Preprocess(const cv::Mat &frame) {}
-
-void MiniFASNetV2::Postprocess(std::vector<Ort::Value> &output_tensor) {}
-
 std::vector<SCRFD::FaceInfo>
-Postprocess_SCRFD::process(std::vector<Ort::Value> &output_tensors,
-                           float scale_x, float scale_y) {
-  std::vector<FaceInfo> candidates;
+SCRFD::PostProcess(std::vector<Ort::Value> &output_tensors,
+                   float conf_threshold, float nms_threshold) {
+  _candidates.clear();
+  _conf_threshold = conf_threshold;
+  _nms_threshold = nms_threshold;
+  _strides = {8, 16, 32};
 
   // 1. 遍历三个步长 (每一个步长有 3 个 Tensor: Score, Box, Kps)
   for (int i = 0; i < _strides.size(); ++i) {
     int stride = _strides[i];
 
-    // 根据你的 Netron 图，索引对应关系（需根据实际名称排序确认）
-    // 假设：0,1,2 是 Score; 3,4,5 是 Box; 6,7,8 是 Kps
     const float *score_ptr = output_tensors[i].GetTensorMutableData<float>();
     const float *bbox_ptr = output_tensors[i + 3].GetTensorMutableData<float>();
     const float *kps_ptr = output_tensors[i + 6].GetTensorMutableData<float>();
@@ -24,31 +21,14 @@ Postprocess_SCRFD::process(std::vector<Ort::Value> &output_tensors,
     int num_anchors = static_cast<int>(shape[0]);
 
     // 2. 生成网格并解码坐标
-    Postprocess_SCRFD::decode_stride_data(candidates, score_ptr, bbox_ptr,
-                                          kps_ptr, stride, num_anchors);
+    SCRFD::decode_stride_data(_candidates, score_ptr, bbox_ptr, kps_ptr, stride,
+                              num_anchors);
   }
-
-  // 3. 执行 NMS 过滤重叠框
-  std::vector<FaceInfo> results;
-  Postprocess_SCRFD::perform_nms(candidates, results);
-
-  // 4. 将坐标映射回原图尺寸
-  for (auto &face : results) {
-    face.rect.x /= scale_x;
-    face.rect.y /= scale_y;
-    face.rect.width /= scale_x;
-    face.rect.height /= scale_y;
-    for (auto &pt : face.landmarks) {
-      pt.x /= scale_x;
-      pt.y /= scale_y;
-    }
-  }
-
-  return results;
+  return _candidates;
 }
 
-void Postprocess_SCRFD::perform_nms(std::vector<SCRFD::FaceInfo> &input,
-                                    std::vector<SCRFD::FaceInfo> &output) {
+void SCRFD::perform_nms(std::vector<SCRFD::FaceInfo> &input,
+                        std::vector<SCRFD::FaceInfo> &output) {
   std::vector<cv::Rect> bboxes;
   std::vector<float> score;
 
@@ -66,9 +46,10 @@ void Postprocess_SCRFD::perform_nms(std::vector<SCRFD::FaceInfo> &input,
   }
 }
 
-void Postprocess_SCRFD::decode_stride_data(
-    std::vector<SCRFD::FaceInfo> &candidates, const float *score_ptr,
-    const float *bbox_ptr, const float *kps_ptr, int stride, int num_anchors) {
+void SCRFD::decode_stride_data(std::vector<SCRFD::FaceInfo> &candidates,
+                               const float *score_ptr, const float *bbox_ptr,
+                               const float *kps_ptr, int stride,
+                               int num_anchors) {
   int num_grid_x = 640 / stride;
 
   for (int i = 0; i < num_anchors; ++i) {
@@ -92,13 +73,25 @@ void Postprocess_SCRFD::decode_stride_data(
     float d_right = bbox_ptr[i * 4 + 2] * stride;
     float d_bottom = bbox_ptr[i * 4 + 3] * stride;
 
+    float scale_y = (float)_origin_h / (float)_target_h;
+    float scale_x = (float)_origin_w / (float)_target_w;
+
+    auto creat_real_rect = [=](float dl, float dt, float dr, float db) {
+      float x1 = (x - dl) * scale_x;
+      float y1 = (y - dt) * scale_y;
+      float x2 = (x + dr) * scale_x;
+      float y2 = (y + db) * scale_y;
+      return cv::Rect2f(cv::Point2f(x1, y1), cv::Point2f(x2, y2));
+    };
+
+    face.rect = creat_real_rect(d_left, d_top, d_right, d_bottom);
+
     for (int k = 0; k < 5; ++k) {
       float kx = x + kps_ptr[i * 10 + k * 2] * stride;
       float ky = y + kps_ptr[i * 10 + k * 2 + 1] * stride;
       face.landmarks.push_back(cv::Point2f(kx, ky));
     }
 
-    candidates.push_back(face);
+    _candidates.push_back(face);
   }
 }
-// 非极大值抑制检测

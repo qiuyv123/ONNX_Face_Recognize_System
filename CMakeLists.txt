@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.16)
 set(CMAKE_PREFIX_PATH "F:/IDE/QT/6.8.3/msvc2022_64" ${CMAKE_PREFIX_PATH})
 
 project(Face_reco VERSION 0.1 LANGUAGES CXX)
+enable_testing()
 
 if(MSVC)
     add_compile_options(/Zc:__cplusplus)
@@ -27,6 +28,8 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 # --- 2. 路径定义 (规范化路径) ---
 # 建议路径都指向 common 内部，避免后续重复拼接
 set(COMMON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/common")
+set(MODEL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/models")
+
 set(SRC_DIR "${COMMON_DIR}/src")
 set(INCLUDE_DIR "${COMMON_DIR}/include")
 set(QML_DIR "${COMMON_DIR}/qml")
@@ -37,7 +40,13 @@ set(ORT_ROOT "F:/tools/CppTool/Other_Libs/onnxruntime-win-x64-1.23.2")
 
 # 检查路径有效性
 if(NOT EXISTS "${ORT_ROOT}/include/onnxruntime_cxx_api.h")
-    message(FATAL_ERROR "ORT 头文件没找到！请检查 ORT_ROOT 路径: ${ORT_ROOT}")
+    message(FATAL_ERROR "ORT can't find .h! Please check ORT_ROOT path: ${ORT_ROOT}")
+endif()
+
+if(MSVC)
+    # 强制编译器使用 UTF-8 编码读取源文件
+    add_compile_options(/utf-8)
+    add_compile_options(/Zc:__cplusplus)
 endif()
 
 # --- 3. 查找依赖包 ---
@@ -46,6 +55,7 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Quick Gui Widgets)
 find_package(Boost REQUIRED COMPONENTS system)
 find_package(yaml-cpp CONFIG REQUIRED)
 find_package(OpenCV REQUIRED)
+find_package(GTest CONFIG REQUIRED)
 
 # --- 4. 定义可执行文件 ---
 # 在这里直接添加 WIN32 属性，避免控制台弹窗（除非你需要调试）
@@ -63,6 +73,28 @@ qt_add_qml_module(appFace_reco
 
     QML_FILES
     "common/qml/Main.qml"
+)
+
+add_library(FaceRecoCore STATIC
+    "${SRC_DIR}/Config_Loader.cpp"
+    "${SRC_DIR}/Algorithm/Cameras.cpp"
+    "${SRC_DIR}/Algorithm/FaceEngine.cpp"
+    "${SRC_DIR}/Algorithm/Inference.cpp"
+    "${SRC_DIR}/Algorithm/VideoStreamCreater.cpp"
+)
+
+target_include_directories(FaceRecoCore PUBLIC
+    ${INCLUDE_DIR}
+    "${INCLUDE_DIR}/Algorithm"
+    ${OpenCV_INCLUDE_DIRS}
+    "${ORT_CUDA_ROOT}/include"
+)
+
+target_link_libraries(FaceRecoCore PUBLIC
+    yaml-cpp::yaml-cpp
+    ${OpenCV_LIBS}
+    "${ORT_CUDA_ROOT}/lib/onnxruntime.lib"
+    Boost::boost Boost::system
 )
 
 # --- 6. 包含目录与链接 ---
@@ -102,7 +134,6 @@ install(TARGETS appFace_reco
 # Qt6 这一步非常关键，处理 QML 模块的最终链接和资源生成
 qt_finalize_executable(appFace_reco)
 
-# 子目录
-# f(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test")
-# add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/test")#
-# endif()
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test")
+    add_subdirectory(test)
+endif()

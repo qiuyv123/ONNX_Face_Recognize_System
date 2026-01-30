@@ -6,12 +6,9 @@
 class MiniFASNetV2 : public onnx_engine_base {
 public:
   MiniFASNetV2(std::string name, std::string path) : onnx_engine_base(name) {
+    load_session(name, path);
     init_model(path);
   }
-
-  Ort::Value Preprocess(const cv::Mat &frame);
-
-  void Postprocess(std::vector<Ort::Value> &output_tensor);
 
   void draw_rect();
 
@@ -27,30 +24,27 @@ public:
   };
 
   SCRFD(std::string name, std::string path) : onnx_engine_base(name) {
-    init_model(path);
-  }
+    onnx_engine_base::load_session(name, path);
 
-  void Postprocess(std::vector<Ort::Value> &output_tensor);
+    if (session == nullptr) {
+      throw std::runtime_error(
+          "Critical: Session pointer is null after load_session");
+    }
+
+    onnx_engine_base::init_model(path);
+  }
 
   void draw_rect();
-};
 
-class Postprocess_SCRFD : public SCRFD {
-public:
-  Postprocess_SCRFD(std::vector<Ort::Value> &output_tensors,
-                    float conf_threshold = 0.5f, float nms_threshold = 0.45f)
-      : _conf_threshold(conf_threshold), _nms_threshold(nms_threshold),
-        SCRFD("scrfd_model", "models/scrfd_fixed.onnx") {
-    // SCRFD 固定的三个步长
-    _strides = {8, 16, 32};
-  }
+  std::vector<FaceInfo> PostProcess(std::vector<Ort::Value> &output_tensors,
+                                    float conf_threshold = 0.0f,
+                                    float nms_threshold = 0.45f);
 
-  std::vector<FaceInfo> process(std::vector<Ort::Value> &output_tensors,
-                                float scale_x, float scale_y);
-
-private:
   void perform_nms(std::vector<SCRFD::FaceInfo> &input,
                    std::vector<SCRFD::FaceInfo> &output);
+
+private:
+  std::vector<FaceInfo> results;
 
   void decode_stride_data(std::vector<SCRFD::FaceInfo> &candidates,
                           const float *score_ptr, const float *bbox_ptr,
@@ -58,7 +52,12 @@ private:
 
   std::vector<Ort::Value> output_tensor;
 
+  std::vector<SCRFD::FaceInfo> _candidates;
   float _nms_threshold;
   float _conf_threshold;
   std::vector<int> _strides;
+};
+
+class RunModel {
+  void Run_SCRFD(cv::Mat &frame) {}
 };

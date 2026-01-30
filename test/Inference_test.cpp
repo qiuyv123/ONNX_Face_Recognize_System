@@ -1,0 +1,52 @@
+#include "Inference.h"
+#include "opencv2/imgcodecs.hpp"
+#include "opencv2/opencv.hpp"
+#include "gtest/gtest.h"
+#include <filesystem>
+
+namespace fs = std::filesystem;
+
+TEST(SCRFDTest, inference) {
+  std::string test_picture_path =
+      "D:/A_Qtprogram/Face_reco/test/picture/IMG_202404018690_389x566.jpg";
+
+  std::string model_path =
+      "D:/A_Qtprogram/Face_reco/models/buffalo_s/det_500m.onnx";
+  ASSERT_TRUE(fs::exists(model_path)) << "模型文件不存在: " << model_path;
+
+  SCRFD scrfd("scrfd", model_path);
+
+  cv::Mat test_png = cv::imread(test_picture_path);
+
+  std::vector<Ort::Value> output_tensors =
+      scrfd.RunInference(test_png, 640, 640);
+
+  ASSERT_TRUE(fs::exists(test_picture_path))
+      << "图片文件不存在: " << model_path;
+
+  std::vector<SCRFD::FaceInfo> persons =
+      scrfd.PostProcess(output_tensors, 0.5f, 0.4f);
+
+  std::vector<SCRFD::FaceInfo> selected_persons;
+
+  scrfd.perform_nms(persons, selected_persons);
+
+  for (auto each_result : selected_persons) {
+    cv::rectangle(test_png, cv::Rect(each_result.rect), cv::Scalar(0, 255, 0),
+                  2);
+    std::cout << each_result.score << std::endl;
+  }
+
+  cv::namedWindow("SCRFD result", cv::WINDOW_AUTOSIZE);
+  cv::imshow("SCRFD result", test_png);
+  cv::waitKey(0);
+}
+
+TEST(LivenessTest, inference) {
+  std::string test_picture_path =
+      "D:/A_Qtprogram/Face_reco/test/picture/IMG_202404018690_389x566.jpg";
+
+  std::string model_path =
+      "D:/A_Qtprogram/Face_reco/models/2.7_80x80_MiniFASNetV2.onnx";
+  ASSERT_TRUE(fs::exists(model_path)) << "模型文件不存在: " << model_path;
+}
