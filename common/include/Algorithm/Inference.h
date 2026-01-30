@@ -5,14 +5,24 @@
 
 class MiniFASNetV2 : public onnx_engine_base {
 public:
+  struct Liveness_result {
+    float score;
+    float photo_attack;
+    float display_device_attack;
+  };
+
   MiniFASNetV2(std::string name, std::string path) : onnx_engine_base(name) {
     load_session(name, path);
+
+    if (session == nullptr) {
+      throw std::runtime_error(
+          "Critical: Session pointer is null after load_session");
+    }
+
     init_model(path);
   }
 
-  void draw_rect();
-
-private:
+  Liveness_result Postprocess(std::vector<Ort::Value> &output_tensors);
 };
 
 class SCRFD : public onnx_engine_base {
@@ -34,8 +44,6 @@ public:
     onnx_engine_base::init_model(path);
   }
 
-  void draw_rect();
-
   std::vector<FaceInfo> PostProcess(std::vector<Ort::Value> &output_tensors,
                                     float conf_threshold = 0.0f,
                                     float nms_threshold = 0.45f);
@@ -56,6 +64,25 @@ private:
   float _nms_threshold;
   float _conf_threshold;
   std::vector<int> _strides;
+};
+
+class FeatureDet : public onnx_engine_base {
+public:
+  FeatureDet(std::string name, std::string path) : onnx_engine_base(name) {
+    onnx_engine_base::load_session(name, path);
+
+    if (session == nullptr) {
+      throw std::runtime_error(
+          "Critical: Session pointer is null after load_session");
+    }
+    onnx_engine_base::init_model(path);
+  }
+
+  std::vector<std::vector<cv::Point2f>> Postprocess(cv::Mat &frame);
+
+private:
+  std::vector<cv::Point2f> Features;
+  std::vector<std::vector<cv::Point2f>> All_Features;
 };
 
 class RunModel {

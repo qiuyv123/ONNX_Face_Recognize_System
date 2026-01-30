@@ -46,7 +46,36 @@ TEST(LivenessTest, inference) {
   std::string test_picture_path =
       "D:/A_Qtprogram/Face_reco/test/picture/IMG_202404018690_389x566.jpg";
 
+  cv::Mat frame = cv::imread(test_picture_path);
+
   std::string model_path =
       "D:/A_Qtprogram/Face_reco/models/2.7_80x80_MiniFASNetV2.onnx";
   ASSERT_TRUE(fs::exists(model_path)) << "模型文件不存在: " << model_path;
+
+  MiniFASNetV2 minifast("liveness_det", model_path);
+
+  std::vector<Ort::Value> output_tensor = minifast.RunInference(frame);
+
+  MiniFASNetV2::Liveness_result result = minifast.Postprocess(output_tensor);
+  cv::Point org(50, 50);
+
+  std::string text = "Score: " + std::to_string(result.score).substr(0, 4);
+
+  cv::putText(frame, text, org, cv::FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2);
+
+  cv::namedWindow("MiniFASTNetV2 result", cv::WINDOW_AUTOSIZE);
+  cv::imshow("MiniFASTNetV2 result", frame);
+  cv::waitKey(0);
+}
+
+TEST(FeaturesTest, inference) {
+  std::string test_picture_path =
+      "D:/A_Qtprogram/Face_reco/test/picture/IMG_202404018690_389x566.jpg";
+
+  cv::Mat frame = cv::imread(test_picture_path);
+  std::string model_path =
+      "D:/A_Qtprogram/Face_reco/models/buffalo_s/2d106det.onnx";
+  ASSERT_TRUE(fs::exists(model_path)) << "模型文件不存在: " << model_path;
+
+  std::vector<Ort::Value> output_tensor =
 }

@@ -1,5 +1,5 @@
 ﻿#include "Config_Loader.h"
-#include "Algorithm/Camera.h"
+#include "Camera.h"
 std::vector<Camera> ConfigLoader::yaml_camera_praser(std::string yaml_path) {
   std::vector<Camera> cameras_list;
 

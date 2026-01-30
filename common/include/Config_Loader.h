@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "Algorithm/Camera.h"
+#include "Camera.h"
 
 class ConfigLoader {
 public:

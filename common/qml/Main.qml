@@ -2,610 +2,568 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import QtQuick.Controls.Material 2.15
+import QtQuick.Shapes 1.15
 
 ApplicationWindow {
     id: window
     visible: true
     width: 1024
     height: 768
-    title: "PhotoMind Client UI"
+    title: "PhotoMind Pro"
 
-    // --- 1. 视觉风格定义 (Visual Identity) ---
+    // --- 1. 扁平化设计系统 (Design System) ---
     Material.theme: Material.Dark
     Material.accent: clrPrimary
-    Material.background: clrBackground
 
-    readonly property color clrBackground: "#121212"
-    readonly property color clrSurface: "#1E1E2E"
-    readonly property color clrPrimary: "#4C6EF5" // 科技蓝
-    readonly property color clrAccent: "#00C897" // 青绿色
-    readonly property color clrError: "#FF4757" // 珊瑚红
-    readonly property color clrText: "#FFFFFF"
-    readonly property color clrTextSec: "#AAAAAA"
+    // 调色板 (Modern Dark Flat Palette)
+    readonly property color clrBackground: "#121212" // 全局背景
+    readonly property color clrSurface: "#1E1E2E" // 卡片/侧边栏背景
+    readonly property color clrSurfaceLit: "#27273A" // 悬停/高亮背景
+    readonly property color clrPrimary: "#4C6EF5" // 主题蓝
+    readonly property color clrSuccess: "#00C897" // 成功绿
+    readonly property color clrWarning: "#FFB84C" // 警告黄
+    readonly property color clrDanger: "#FF4757" // 危险红
+    readonly property color clrText: "#FFFFFF" // 主文本
+    readonly property color clrTextSec: "#A0A0B0" // 次级文本
 
-    // --- 2. 响应式逻辑 (Responsive Logic) ---
-    // 判断是否为竖屏模式 (移动端)
-    readonly property bool isMobile: width < height || width < 600
+    // 字体配置
+    readonly property string mainFont: "Segoe UI, Roboto, Helvetica, sans-serif"
 
-    // --- 3. 整体布局结构 (Layout Structure) ---
+    // 响应式判断
+    readonly property bool isMobile: width < 700
+
+    // --- 2. 根容器 ---
     background: Rectangle {
         color: clrBackground
     }
 
-    component SectionHeader: Text {
-        color: clrPrimary
-        font.bold: true
-        font.pixelSize: 14
-    }
-
-    // 主容器
     RowLayout {
         anchors.fill: parent
         spacing: 0
 
-        // [A] 桌面端左侧导航栏 (仅在非移动端显示)
+        // [A] 桌面端侧边栏 (Sidebar)
         Rectangle {
             visible: !isMobile
             Layout.fillHeight: true
-            Layout.preferredWidth: 250
+            Layout.preferredWidth: 260
             color: clrSurface
+
+            // 侧边栏右侧分割线（极细）
+            Rectangle {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: 1
+                color: Qt.rgba(1, 1, 1, 0.05)
+            }
 
             ColumnLayout {
                 anchors.fill: parent
-                spacing: 20
+                spacing: 10
 
-                // Logo区域
-                Rectangle {
+                // App Logo 区
+                Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 80
-                    color: "transparent"
-                    Text {
+                    Layout.preferredHeight: 100
+
+                    RowLayout {
                         anchors.centerIn: parent
-                        text: "PhotoMind"
-                        font.pixelSize: 24
-                        font.bold: true
-                        color: clrPrimary
+                        spacing: 15
+                        // Logo 图标模拟
+                        Rectangle {
+                            width: 40
+                            height: 40
+                            radius: 12
+                            color: clrPrimary
+                            Text {
+                                anchors.centerIn: parent
+                                text: "P"
+                                color: "white"
+                                font.bold: true
+                                font.pixelSize: 24
+                            }
+                        }
+                        Text {
+                            text: "PhotoMind"
+                            color: clrText
+                            font.family: mainFont
+                            font.pixelSize: 22
+                            font.bold: true
+                        }
                     }
                 }
 
-                // 导航按钮组
+                // 菜单区
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.alignment: Qt.AlignTop
-                    spacing: 5
+                    Layout.topMargin: 20
+                    spacing: 8
 
                     NavButton {
                         text: "人脸录入"
-                        iconText: "📷"
-                        checked: swipeView.currentIndex === 0
+                        icon: "📷"
+                        isActive: swipeView.currentIndex === 0
                         onClicked: swipeView.currentIndex = 0
                     }
                     NavButton {
-                        text: "进出统计"
-                        iconText: "📊"
-                        checked: swipeView.currentIndex === 1
+                        text: "数据看板"
+                        icon: "📊"
+                        isActive: swipeView.currentIndex === 1
                         onClicked: swipeView.currentIndex = 1
                     }
                     NavButton {
-                        text: "个人账户"
-                        iconText: "👤"
-                        checked: swipeView.currentIndex === 2
+                        text: "个人中心"
+                        icon: "👤"
+                        isActive: swipeView.currentIndex === 2
                         onClicked: swipeView.currentIndex = 2
                     }
 
                     Item {
                         Layout.fillHeight: true
-                    } // 占位符，把底部按钮顶下去
+                    } // 弹簧占位
 
-                    NavButton {
-                        text: "退出登录"
-                        iconText: "🚪"
-                        textColor: clrError
-                        onClicked: console.log("Logout")
+                    // 底部用户信息区
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 80
+                        color: "transparent"
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 20
+                            spacing: 10
+
+                            Rectangle {
+                                width: 36
+                                height: 36
+                                radius: 18
+                                color: clrTextSec
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "JS"
+                                    font.pixelSize: 12
+                                }
+                            }
+                            Column {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: "John Smith"
+                                    color: clrText
+                                    font.bold: true
+                                    font.pixelSize: 14
+                                }
+                                Text {
+                                    text: "Admin"
+                                    color: clrTextSec
+                                    font.pixelSize: 12
+                                }
+                            }
+                            MouseArea {
+                                cursorShape: Qt.PointingHandCursor
+                                Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                Text {
+                                    text: "🚪"
+                                    color: clrDanger
+                                    anchors.centerIn: parent
+                                }
+                                onClicked: print("Logout")
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // [B] 右侧/主内容区域
+        // [B] 主内容区
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
 
-            // 顶部 Header
+            // 移动端 Header
             Rectangle {
+                visible: isMobile
                 Layout.fillWidth: true
                 Layout.preferredHeight: 60
                 color: clrSurface
-                visible: !isMobile // 手机端通常省略复杂的Header以节省空间，或简化显示
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 15
-                    Text {
-                        text: swipeView.currentItem.title
-                        color: clrText
-                        font.pixelSize: 18
-                        font.bold: true
-                        Layout.fillWidth: true
+                Text {
+                    anchors.centerIn: parent
+                    text: {
+                        if (swipeView.currentIndex === 0)
+                            return "人脸录入";
+                        if (swipeView.currentIndex === 1)
+                            return "数据看板";
+                        return "个人中心";
                     }
-                    Rectangle {
-                        width: 32
-                        height: 32
-                        radius: 16
-                        color: "gray"
-                        Text {
-                            anchors.centerIn: parent
-                            text: "User"
-                        }
-                    }
+                    font.family: mainFont
+                    font.pixelSize: 18
+                    font.bold: true
+                    color: clrText
                 }
             }
 
-            // 页面切换容器
+            // 页面容器
             SwipeView {
                 id: swipeView
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                interactive: false // 禁止滑动切换，强制使用按钮
+                interactive: false // 禁止滑动，强制点击切换
                 clip: true
 
-                // 页面 1: 人脸录入
+                // Page 1
                 PageEnrollment {}
-
-                // 页面 2: 进出统计
+                // Page 2
                 PageStatistics {}
-
-                // 页面 3: 个人账户
+                // Page 3
                 PageProfile {}
             }
 
-            // [C] 移动端底部导航栏 (仅在移动端显示)
-            TabBar {
+            // 移动端 Bottom Bar
+            Rectangle {
                 visible: isMobile
                 Layout.fillWidth: true
-                Layout.preferredHeight: 60
-                background: Rectangle {
-                    color: clrSurface
-                }
-                currentIndex: swipeView.currentIndex
+                Layout.preferredHeight: 65
+                color: clrSurface
 
-                TabButton {
-                    text: "录入"
-                    display: AbstractButton.TextUnderIcon
-                    icon.color: checked ? clrPrimary : clrTextSec
-                    // 这里没有实际Icon资源，用文字模拟
-                    contentItem: Column {
-                        Text {
-                            text: "📷"
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            font.pixelSize: 20
-                        }
-                        Text {
-                            text: "录入"
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            color: parent.checked ? clrPrimary : clrTextSec
-                        }
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 0
+                    MobileTabButton {
+                        text: "录入"
+                        icon: "📷"
+                        isActive: swipeView.currentIndex === 0
+                        onClicked: swipeView.currentIndex = 0
                     }
-                    onClicked: swipeView.currentIndex = 0
-                }
-                TabButton {
-                    text: "统计"
-                    contentItem: Column {
-                        Text {
-                            text: "📊"
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            font.pixelSize: 20
-                        }
-                        Text {
-                            text: "统计"
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            color: parent.checked ? clrPrimary : clrTextSec
-                        }
+                    MobileTabButton {
+                        text: "统计"
+                        icon: "📊"
+                        isActive: swipeView.currentIndex === 1
+                        onClicked: swipeView.currentIndex = 1
                     }
-                    onClicked: swipeView.currentIndex = 1
-                }
-                TabButton {
-                    text: "我的"
-                    contentItem: Column {
-                        Text {
-                            text: "👤"
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            font.pixelSize: 20
-                        }
-                        Text {
-                            text: "我的"
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            color: parent.checked ? clrPrimary : clrTextSec
-                        }
+                    MobileTabButton {
+                        text: "我的"
+                        icon: "👤"
+                        isActive: swipeView.currentIndex === 2
+                        onClicked: swipeView.currentIndex = 2
                     }
-                    onClicked: swipeView.currentIndex = 2
                 }
             }
         }
     }
 
-    // --- 自定义组件定义 ---
+    // --- 组件库 (Component Library) ---
 
-    // 导航按钮组件
+    // 1. 桌面侧边栏按钮
     component NavButton: AbstractButton {
-        id: control
-        property string iconText: ""
-        property color textColor: clrTextSec
+        id: btn
+        property string icon: ""
+        property bool isActive: false
+
         Layout.fillWidth: true
         Layout.preferredHeight: 50
+        Layout.leftMargin: 15
+        Layout.rightMargin: 15
 
         background: Rectangle {
-            color: control.checked ? Qt.rgba(76 / 255, 110 / 255, 245 / 255, 0.1) : "transparent"
-            Rectangle {
-                width: 4
-                height: parent.height
-                color: clrPrimary
-                visible: control.checked
+            id: bg
+            radius: 8
+            color: btn.isActive ? clrPrimary : (btn.hovered ? clrSurfaceLit : "transparent")
+
+            // 颜色平滑过渡
+            Behavior on color {
+                ColorAnimation {
+                    duration: 150
+                }
             }
         }
 
         contentItem: RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 20
+            anchors.leftMargin: 15
+            spacing: 15
+
             Text {
-                text: control.iconText
+                text: btn.icon
                 font.pixelSize: 18
+                color: btn.isActive ? "#FFFFFF" : clrTextSec
             }
             Text {
-                text: control.text
-                color: control.checked ? clrPrimary : control.textColor
-                font.pixelSize: 16
-                font.bold: control.checked
+                text: btn.text
+                font.family: mainFont
+                font.pixelSize: 15
+                font.weight: btn.isActive ? Font.DemiBold : Font.Normal
+                color: btn.isActive ? "#FFFFFF" : clrTextSec
+                Layout.fillWidth: true
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: btn.clicked()
+            hoverEnabled: true
+            onEntered: btn.hovered = true
+            onExited: btn.hovered = false
+        }
+    }
+
+    // 2. 移动端底部按钮
+    component MobileTabButton: AbstractButton {
+        property string icon: ""
+        property bool isActive: false
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        background: Rectangle {
+            color: "transparent"
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 4
+            Text {
+                text: icon
+                Layout.alignment: Qt.AlignHCenter
+                font.pixelSize: 22
+                color: isActive ? clrPrimary : clrTextSec
+                scale: isActive ? 1.1 : 1.0
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: 200
+                        easing.type: Easing.OutBack
+                    }
+                }
+            }
+            Text {
+                text: parent.text
+                Layout.alignment: Qt.AlignHCenter
+                font.pixelSize: 10
+                color: isActive ? clrPrimary : clrTextSec
             }
         }
     }
 
-    // ---------------------------------------------------------
-    // 模块一：人脸录入 (PageEnrollment)
-    // ---------------------------------------------------------
-    component PageEnrollment: Page {
-        title: "人脸信息录入"
+    // 3. 通用卡片容器
+    component FlatCard: Rectangle {
+        color: clrSurface
+        radius: 16
+        // 模拟极其微弱的阴影，增加层次感
+        layer.enabled: true
+        layer.effect: ShaderEffectSource {
+            // 实际项目中推荐使用 DropShadow，这里为了兼容简单处理
+        }
+    }
+
+    // 4. 扁平化按钮
+    component FlatButton: Button {
+        id: fBtn
+        property bool isPrimary: true
+
+        contentItem: Text {
+            text: fBtn.text
+            color: "#FFFFFF"
+            font.family: mainFont
+            font.bold: true
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+
         background: Rectangle {
-            color: clrBackground
+            radius: 8
+            color: fBtn.pressed ? Qt.darker(fBtn.isPrimary ? clrPrimary : clrSurfaceLit, 1.1) : (fBtn.isPrimary ? clrPrimary : clrSurfaceLit)
+            Behavior on color {
+                ColorAnimation {
+                    duration: 100
+                }
+            }
+        }
+    }
+
+    // --- 页面实现 ---
+
+    // Page 1: 人脸录入
+    component PageEnrollment: Page {
+        background: Rectangle {
+            color: "transparent"
         }
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 20
+            anchors.margins: isMobile ? 15 : 40
             spacing: 20
 
-            // 步骤条
-            RowLayout {
+            // 顶部提示
+            Column {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 10
-                Repeater {
-                    model: ["准备", "正视", "侧视", "完成"]
-                    delegate: Row {
-                        spacing: 5
-                        Rectangle {
-                            width: 24
-                            height: 24
-                            radius: 12
-                            color: index === 1 ? clrPrimary : "#333" // 假设在第2步
-                            Text {
-                                anchors.centerIn: parent
-                                text: index + 1
-                                color: "white"
-                            }
-                        }
-                        Text {
-                            text: modelData
-                            color: index === 1 ? "white" : "gray"
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Rectangle {
-                            width: 30
-                            height: 1
-                            color: "#333"
-                            visible: index < 3
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                    }
+                spacing: 5
+                Text {
+                    text: "Face Enrollment"
+                    color: clrText
+                    font.pixelSize: 28
+                    font.bold: true
+                    visible: !isMobile
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
+                Text {
+                    text: "请保持光线充足，正对摄像头"
+                    color: clrTextSec
+                    font.pixelSize: 14
+                    anchors.horizontalCenter: parent.horizontalCenter
                 }
             }
 
-            // 摄像头预览区 (模拟)
+            // 摄像头取景框
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.maximumWidth: 600
+                Layout.maximumHeight: 500
                 Layout.alignment: Qt.AlignHCenter
-                color: "#000"
-                radius: 12
-                border.color: "#333"
+                radius: 20
+                color: "black"
                 clip: true
 
-                // 模拟摄像头画面
+                // 模拟画面
+                Image {
+                    anchors.fill: parent
+                    source: "" // 实际视频流
+                    fillMode: Image.PreserveAspectCrop
+                    opacity: 0.3
+                }
                 Text {
                     anchors.centerIn: parent
-                    text: "Camera Feed Simulation"
-                    color: "#444"
+                    text: "Camera Feed Unavailable"
+                    color: "#555"
                 }
 
-                // 引导遮罩层 (Overlay)
+                // 扁平化扫描动画
                 Rectangle {
-                    anchors.centerIn: parent
-                    width: parent.width * 0.6
-                    height: parent.height * 0.7
-                    color: "transparent"
-                    border.color: clrPrimary // 状态指示环
-                    border.width: 2
-                    radius: width / 2
+                    id: scannerLine
+                    width: parent.width
+                    height: 2
+                    color: clrPrimary
+                    y: 0
 
-                    // 扫描动画
+                    // 渐变尾迹
                     Rectangle {
                         width: parent.width
-                        height: 4
-                        color: clrPrimary
-                        opacity: 0.5
-                        y: 0
-                        SequentialAnimation on y {
-                            loops: Animation.Infinite
-                            NumberAnimation {
-                                to: parent.height
-                                duration: 1500
-                                easing.type: Easing.InOutQuad
+                        height: 50
+                        anchors.bottom: parent.top
+                        gradient: Gradient {
+                            GradientStop {
+                                position: 0.0
+                                color: "transparent"
                             }
-                            NumberAnimation {
-                                to: 0
-                                duration: 1500
-                                easing.type: Easing.InOutQuad
+                            GradientStop {
+                                position: 1.0
+                                color: Qt.rgba(76 / 255, 110 / 255, 245 / 255, 0.3)
                             }
+                        }
+                    }
+
+                    SequentialAnimation {
+                        running: true
+                        loops: Animation.Infinite
+                        NumberAnimation {
+                            target: scannerLine
+                            property: "y"
+                            to: 500
+                            duration: 2000
+                            easing.type: Easing.InOutQuad
+                        }
+                        NumberAnimation {
+                            target: scannerLine
+                            property: "y"
+                            to: 0
+                            duration: 2000
+                            easing.type: Easing.InOutQuad
                         }
                     }
                 }
 
-                // 实时反馈文本
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 20
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: 200
-                    height: 40
-                    color: "#80000000"
-                    radius: 20
-                    Text {
-                        anchors.centerIn: parent
-                        text: "请正视摄像头"
-                        color: "white"
+                // 聚焦框 (四个角)
+                Item {
+                    anchors.centerIn: parent
+                    width: 250
+                    height: 250
+
+                    Repeater {
+                        model: 4
+                        Rectangle {
+                            width: 30
+                            height: 30
+                            color: "transparent"
+                            border.color: clrPrimary
+                            border.width: 4
+                            radius: 4
+
+                            // 旋转每个角
+                            rotation: index * 90
+
+                            // 定位
+                            x: (index === 0 || index === 3) ? 0 : parent.width - width
+                            y: (index === 0 || index === 1) ? 0 : parent.height - height
+                        }
                     }
                 }
             }
 
-            // 操作区
+            // 控制栏
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 40
+                spacing: 30
 
-                Button {
-                    text: "取消"
-                    flat: true
-                    contentItem: Text {
-                        text: "取消"
-                        color: "gray"
-                        horizontalAlignment: Text.AlignHCenter
-                    }
+                FlatButton {
+                    text: "重置"
+                    isPrimary: false
+                    Layout.preferredWidth: 100
+                    Layout.preferredHeight: 45
                 }
 
-                // 抓拍按钮
+                // 拍照按钮
                 Rectangle {
-                    width: 70
-                    height: 70
-                    radius: 35
+                    width: 72
+                    height: 72
+                    radius: 36
                     color: "transparent"
-                    border.color: "white"
-                    border.width: 4
+                    border.color: clrText
+                    border.width: 2
 
                     Rectangle {
-                        width: 54
-                        height: 54
-                        radius: 27
+                        width: 56
+                        height: 56
+                        radius: 28
+                        color: clrText
                         anchors.centerIn: parent
-                        color: "white"
+                        scale: mouseArea.pressed ? 0.9 : 1.0
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
 
                         MouseArea {
+                            id: mouseArea
                             anchors.fill: parent
-                            onPressed: parent.scale = 0.9
-                            onReleased: parent.scale = 1.0
-                            onClicked: console.log("Snap!")
                         }
                     }
                 }
 
-                Button {
-                    text: "切换相机"
-                    flat: true
-                    contentItem: Text {
-                        text: "切换"
-                        color: "white"
-                        horizontalAlignment: Text.AlignHCenter
-                    }
+                FlatButton {
+                    text: "完成"
+                    Layout.preferredWidth: 100
+                    Layout.preferredHeight: 45
                 }
             }
         }
     }
 
-    // ---------------------------------------------------------
-    // 模块二：进出统计 (PageStatistics)
-    // ---------------------------------------------------------
+    // Page 2: 统计
     component PageStatistics: Page {
-        title: "进出统计记录"
         background: Rectangle {
-            color: clrBackground
-        }
-
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 20
-            spacing: 15
-
-            // 摘要卡片区 (响应式 Grid)
-            GridLayout {
-                Layout.fillWidth: true
-                columns: isMobile ? 1 : 3
-                rowSpacing: 10
-                columnSpacing: 10
-
-                Repeater {
-                    model: [
-                        {
-                            title: "本月通行",
-                            val: "42",
-                            icon: "⬆",
-                            col: clrAccent
-                        },
-                        {
-                            title: "今日通行",
-                            val: "12",
-                            icon: "➡",
-                            col: clrPrimary
-                        },
-                        {
-                            title: "异常记录",
-                            val: "0",
-                            icon: "!",
-                            col: clrError
-                        }
-                    ]
-                    delegate: Rectangle {
-                        Layout.fillWidth: true
-                        height: 80
-                        color: clrSurface
-                        radius: 8
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 15
-                            Column {
-                                Text {
-                                    text: modelData.title
-                                    color: clrTextSec
-                                    font.pixelSize: 12
-                                }
-                                Text {
-                                    text: modelData.val
-                                    color: clrText
-                                    font.pixelSize: 24
-                                    font.bold: true
-                                }
-                            }
-                            Item {
-                                Layout.fillWidth: true
-                            }
-                            Text {
-                                text: modelData.icon
-                                color: modelData.col
-                                font.pixelSize: 24
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 筛选工具栏
-            RowLayout {
-                Layout.fillWidth: true
-                ComboBox {
-                    model: ["最近30天", "最近7天"]
-                    Layout.preferredWidth: 120
-                }
-                ComboBox {
-                    model: ["全部状态", "成功", "失败"]
-                    Layout.preferredWidth: 120
-                }
-                Item {
-                    Layout.fillWidth: true
-                } // 弹簧
-                Button {
-                    text: "导出"
-                    highlighted: true
-                    Material.background: clrPrimary
-                }
-            }
-
-            // 数据表格 (ListView 模拟)
-            ListView {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: 15 // 模拟15条数据
-                spacing: 2
-
-                delegate: Rectangle {
-                    width: parent.width
-                    height: 60
-                    color: clrSurface
-                    radius: 4
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-
-                        // 状态条
-                        Rectangle {
-                            width: 4
-                            height: 40
-                            color: index === 2 ? clrError : clrAccent
-                            radius: 2
-                        }
-
-                        Column {
-                            Layout.preferredWidth: isMobile ? 100 : 150
-                            Text {
-                                text: "2025-12-05 08:30"
-                                color: clrText
-                                font.pixelSize: 14
-                            }
-                            Text {
-                                text: "公司正门"
-                                color: clrTextSec
-                                font.pixelSize: 12
-                            }
-                        }
-
-                        Item {
-                            Layout.fillWidth: true
-                        }
-
-                        Text {
-                            text: index === 2 ? "活体检测失败" : "通过"
-                            color: index === 2 ? clrError : clrAccent
-                            visible: !isMobile
-                        }
-
-                        // 快照缩略图
-                        Rectangle {
-                            width: 40
-                            height: 40
-                            color: "#333"
-                            radius: 4
-                            Text {
-                                anchors.centerIn: parent
-                                text: "图"
-                                color: "gray"
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // ---------------------------------------------------------
-    // 模块三：个人账户 (PageProfile)
-    // ---------------------------------------------------------
-    component PageProfile: Page {
-        title: "个人账户中心"
-        background: Rectangle {
-            color: clrBackground
+            color: "transparent"
         }
 
         ScrollView {
@@ -614,158 +572,342 @@ ApplicationWindow {
 
             ColumnLayout {
                 width: parent.width
-                anchors.margins: 20
+                anchors.margins: isMobile ? 15 : 40
                 spacing: 20
 
-                // 响应式布局
+                Text {
+                    text: "Dashboard"
+                    color: clrText
+                    font.pixelSize: 28
+                    font.bold: true
+                    visible: !isMobile
+                }
+
+                // 数据卡片网格
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: isMobile ? 1 : 2
+                    columns: isMobile ? 1 : 3
                     columnSpacing: 20
                     rowSpacing: 20
 
-                    // 左侧：资料卡
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 350
-                        Layout.alignment: Qt.AlignTop
-                        color: clrSurface
-                        radius: 12
+                    Repeater {
+                        model: [
+                            {
+                                title: "总访问量",
+                                val: "1,204",
+                                color: clrPrimary
+                            },
+                            {
+                                title: "今日通行",
+                                val: "86",
+                                color: clrSuccess
+                            },
+                            {
+                                title: "拦截异常",
+                                val: "3",
+                                color: clrDanger
+                            }
+                        ]
+                        delegate: FlatCard {
+                            Layout.fillWidth: true
+                            height: 100
 
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 20
-                            spacing: 10
-
-                            Rectangle {
-                                Layout.alignment: Qt.AlignHCenter
-                                width: 120
-                                height: 120
-                                radius: 60
-                                color: "#333"
-                                border.color: clrPrimary
-                                border.width: 2
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "底库照片"
-                                    color: "gray"
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 20
+                                Column {
+                                    Text {
+                                        text: modelData.title
+                                        color: clrTextSec
+                                        font.pixelSize: 14
+                                    }
+                                    Text {
+                                        text: modelData.val
+                                        color: clrText
+                                        font.pixelSize: 32
+                                        font.bold: true
+                                    }
+                                }
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+                                // 简单的迷你图表模拟
+                                Row {
+                                    spacing: 4
+                                    anchors.bottom: parent.bottom
+                                    Repeater {
+                                        model: 5
+                                        Rectangle {
+                                            width: 6
+                                            height: Math.random() * 20 + 10
+                                            color: modelData.color
+                                            radius: 3
+                                            opacity: 0.6
+                                        }
+                                    }
                                 }
                             }
+                        }
+                    }
+                }
 
-                            Text {
-                                text: "张三 (Zhang San)"
-                                color: clrText
-                                font.pixelSize: 22
-                                font.bold: true
-                                Layout.alignment: Qt.AlignHCenter
-                            }
-                            Text {
-                                text: "ID: 9527 | 研发部"
-                                color: clrTextSec
-                                Layout.alignment: Qt.AlignHCenter
-                            }
+                // 简单的手写柱状图 (扁平风格)
+                FlatCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 250
 
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 20
+
+                        Text {
+                            text: "本周流量趋势"
+                            color: clrText
+                            font.bold: true
+                            font.pixelSize: 16
+                        }
+
+                        Item {
+                            Layout.fillHeight: true
+                        } // spacer
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: isMobile ? 10 : 30
+
+                            Repeater {
+                                model: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+                                delegate: ColumnLayout {
+                                    Layout.fillHeight: true
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    // 柱子
+                                    Rectangle {
+                                        Layout.alignment: Qt.AlignBottom | Qt.AlignHCenter
+                                        width: isMobile ? 8 : 20
+                                        // 随机高度模拟
+                                        height: parent.height * (0.3 + Math.random() * 0.6)
+                                        color: clrPrimary
+                                        radius: width / 2
+
+                                        // 渐变让它看起来稍微高级一点
+                                        gradient: Gradient {
+                                            GradientStop {
+                                                position: 0.0
+                                                color: clrPrimary
+                                            }
+                                            GradientStop {
+                                                position: 1.0
+                                                color: Qt.darker(clrPrimary, 1.2)
+                                            }
+                                        }
+                                    }
+                                    // 标签
+                                    Text {
+                                        text: modelData
+                                        color: clrTextSec
+                                        font.pixelSize: 12
+                                        Layout.alignment: Qt.AlignHCenter
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 列表
+                Text {
+                    text: "最近记录"
+                    color: clrText
+                    font.bold: true
+                    font.pixelSize: 16
+                    Layout.topMargin: 10
+                }
+
+                Column {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Repeater {
+                        model: 5
+                        delegate: FlatCard {
+                            width: parent.width
+                            height: 60
+                            color: clrSurface
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 15
+                                anchors.rightMargin: 15
+
+                                Rectangle {
+                                    width: 8
+                                    height: 8
+                                    radius: 4
+                                    color: index === 2 ? clrDanger : clrSuccess
+                                }
+
+                                Column {
+                                    Layout.leftMargin: 10
+                                    Text {
+                                        text: "Gate A - Entry"
+                                        color: clrText
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        text: "10:42 AM"
+                                        color: clrTextSec
+                                        font.pixelSize: 12
+                                    }
+                                }
+
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+
+                                Text {
+                                    text: index === 2 ? "拒绝访问" : "通过"
+                                    color: index === 2 ? clrDanger : clrSuccess
+                                    font.bold: true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Page 3: 个人中心
+    component PageProfile: Page {
+        background: Rectangle {
+            color: "transparent"
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: isMobile ? 15 : 40
+            spacing: 20
+
+            // 头像卡片
+            FlatCard {
+                Layout.fillWidth: true
+                height: 150
+                color: clrSurface
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 25
+                    spacing: 20
+
+                    // 头像
+                    Rectangle {
+                        width: 80
+                        height: 80
+                        radius: 40
+                        color: clrSurfaceLit
+                        border.color: clrPrimary
+                        border.width: 2
+                        Text {
+                            anchors.centerIn: parent
+                            text: "JS"
+                            font.pixelSize: 24
+                            color: clrText
+                        }
+                    }
+
+                    Column {
+                        Layout.fillWidth: true
+                        Text {
+                            text: "John Smith"
+                            color: clrText
+                            font.pixelSize: 24
+                            font.bold: true
+                        }
+                        Text {
+                            text: "Product Manager"
+                            color: clrTextSec
+                            font.pixelSize: 14
+                        }
+
+                        Row {
+                            spacing: 10
+                            Layout.topMargin: 5
                             Rectangle {
-                                Layout.alignment: Qt.AlignHCenter
-                                width: 80
-                                height: 24
+                                width: 60
+                                height: 22
                                 radius: 4
                                 color: Qt.rgba(0, 200, 151, 0.2)
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "已激活"
-                                    color: clrAccent
-                                    font.pixelSize: 12
+                                    text: "ACTIVE"
+                                    color: clrSuccess
+                                    font.pixelSize: 10
+                                    font.bold: true
                                 }
                             }
+                        }
+                    }
+                }
+            }
 
-                            Item {
-                                Layout.fillHeight: true
+            // 设置表单区
+            FlatCard {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 25
+                    spacing: 24
+
+                    Text {
+                        text: "Account Settings"
+                        color: clrText
+                        font.bold: true
+                        font.pixelSize: 16
+                    }
+
+                    // 扁平化输入框组件
+                    Repeater {
+                        model: ["Full Name", "Email Address", "Department"]
+                        delegate: ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text {
+                                text: modelData
+                                color: clrTextSec
+                                font.pixelSize: 12
                             }
-
-                            Button {
-                                text: "重新录入人脸"
+                            Rectangle {
                                 Layout.fillWidth: true
-                                highlighted: true
-                                Material.background: clrPrimary
-                                onClicked: swipeView.currentIndex = 0
+                                height: 45
+                                color: clrBackground
+                                radius: 8
+                                border.color: clrSurfaceLit
+                                TextInput {
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    text: index === 0 ? "John Smith" : (index === 1 ? "john.smith@company.com" : "R&D")
+                                    color: clrText
+                                    verticalAlignment: Text.AlignVCenter
+                                    font.pixelSize: 14
+                                    clip: true
+                                }
                             }
                         }
                     }
 
-                    // 右侧：设置表单
-                    ColumnLayout {
+                    Item {
+                        Layout.fillHeight: true
+                    }
+
+                    FlatButton {
+                        text: "Save Changes"
                         Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignTop
-                        spacing: 15
-
-                        // 1. 基本信息
-                        Rectangle {
-                            Layout.fillWidth: true
-                            height: 200
-                            color: clrSurface
-                            radius: 12
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: 20
-                                // 这里直接使用外层定义的 SectionHeader
-                                SectionHeader {
-                                    text: "基本信息"
-                                }
-                                TextField {
-                                    placeholderText: "姓名"
-                                    text: "张三"
-                                    Layout.fillWidth: true
-                                }
-                                TextField {
-                                    placeholderText: "手机号"
-                                    text: "138****1234"
-                                    Layout.fillWidth: true
-                                }
-                            }
-                        }
-
-                        // 2. 安全设置
-                        Rectangle {
-                            Layout.fillWidth: true
-                            height: 200
-                            color: clrSurface
-                            radius: 12
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: 20
-                                SectionHeader {
-                                    text: "安全设置"
-                                }
-                                RowLayout {
-                                    Text {
-                                        text: "双重验证 (MFA)"
-                                        color: clrText
-                                        Layout.fillWidth: true
-                                    }
-                                    Switch {
-                                        checked: false
-                                    }
-                                }
-                                RowLayout {
-                                    Text {
-                                        text: "通行语音提示"
-                                        color: clrText
-                                        Layout.fillWidth: true
-                                    }
-                                    Switch {
-                                        checked: true
-                                    }
-                                }
-                            }
-                        }
-
-                        Button {
-                            text: "退出登录"
-                            Layout.fillWidth: true
-                            Material.background: clrError
-                            Material.foreground: "white"
-                        }
+                        Layout.preferredHeight: 50
                     }
                 }
             }

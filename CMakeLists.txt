@@ -63,7 +63,7 @@ qt_add_executable(appFace_reco
     MANUAL_FINALIZATION # Qt6 推荐：手动结束配置，防止 QML 模块配置过早生效
     ${SRC_DIR}/main.cpp
     ${SRC_DIR}/Config_Loader.cpp
-    "${SRC_DIR}/Algorithm/Cameras.cpp"
+    "${SRC_DIR}/VideoStream/Cameras.cpp"
 )
 
 qt_add_qml_module(appFace_reco
@@ -77,15 +77,17 @@ qt_add_qml_module(appFace_reco
 
 add_library(FaceRecoCore STATIC
     "${SRC_DIR}/Config_Loader.cpp"
-    "${SRC_DIR}/Algorithm/Cameras.cpp"
+    "${SRC_DIR}/VideoStream/Cameras.cpp"
     "${SRC_DIR}/Algorithm/FaceEngine.cpp"
-    "${SRC_DIR}/Algorithm/Inference.cpp"
-    "${SRC_DIR}/Algorithm/VideoStreamCreater.cpp"
+    "${SRC_DIR}/Algorithm/SCRFD.cpp"
+    "${SRC_DIR}/Algorithm/MiniFASNetV2.cpp"
+    "${SRC_DIR}/VideoStream/VideoStreamCreater.cpp"
 )
 
 target_include_directories(FaceRecoCore PUBLIC
     ${INCLUDE_DIR}
     "${INCLUDE_DIR}/Algorithm"
+    "${INCLUDE_DIR}/VideoStream"
     ${OpenCV_INCLUDE_DIRS}
     "${ORT_CUDA_ROOT}/include"
 )
@@ -101,6 +103,7 @@ target_link_libraries(FaceRecoCore PUBLIC
 target_include_directories(appFace_reco PRIVATE
     ${INCLUDE_DIR}
     "${INCLUDE_DIR}/Algorithm"
+    "${INCLUDE_DIR}/VideoStream"
     ${OpenCV_INCLUDE_DIRS}
     "${ORT_CUDA_ROOT}/include"
 )
