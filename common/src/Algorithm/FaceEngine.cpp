@@ -30,6 +30,10 @@ Ort::Value
 onnx_engine_base::mat_to_tensor(cv::Mat &frame,
                                 const std::vector<std::int64_t> &shape) {
   auto input_shape = input_shapes;
+  if (input_shape[0] == -1) {
+    input_shape[0] = 1;
+  }
+
   auto total_number_elements = calculate_product(input_shape);
 
   std::vector<float> input_tensor_values(
@@ -42,10 +46,9 @@ onnx_engine_base::mat_to_tensor(cv::Mat &frame,
   auto memory_info =
       Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
 
-  return Ort::Value::CreateTensor<float>(memory_info, frame.ptr<float>(),
-                                         total_number_elements, shape.data(),
-                                         shape.size());
-  ;
+  return Ort::Value::CreateTensor<float>(
+      memory_info, frame.ptr<float>(), total_number_elements,
+      input_shape.data(), input_shape.size());
 }
 
 void onnx_engine_base::get_input_Introspection() {

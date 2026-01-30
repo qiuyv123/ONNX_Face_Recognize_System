@@ -28,9 +28,8 @@ public:
 
   void get_output_Introspection();
 
-  std::vector<Ort::Value> onnx_engine_base::RunInference(const cv::Mat &frame,
-                                                         int64_t height = 0,
-                                                         int64_t width = 0);
+  std::vector<Ort::Value> RunInference(const cv::Mat &frame, int64_t height = 0,
+                                       int64_t width = 0);
 
 protected:
   void init_model(

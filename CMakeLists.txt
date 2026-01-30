@@ -80,6 +80,7 @@ add_library(FaceRecoCore STATIC
     "${SRC_DIR}/VideoStream/Cameras.cpp"
     "${SRC_DIR}/Algorithm/FaceEngine.cpp"
     "${SRC_DIR}/Algorithm/SCRFD.cpp"
+    "${SRC_DIR}/Algorithm/2d106det.cpp"
     "${SRC_DIR}/Algorithm/MiniFASNetV2.cpp"
     "${SRC_DIR}/VideoStream/VideoStreamCreater.cpp"
 )

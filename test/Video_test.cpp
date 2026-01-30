@@ -29,7 +29,6 @@ TEST(VideoTest, Video_read_test) {
       break;
     }
   }
-
   // 销毁窗口
   cv::destroyWindow("Camera result");
 }
