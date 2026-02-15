@@ -1,8 +1,8 @@
 #include "VideoStreamCreater.h"
 #include "spdlog/spdlog.h"
-#include <boost/asio.hpp>
-#include <boost/asio/thread_pool.hpp>
-void ThreadCapture::get_frame() {
+#include <functional>
+
+cv::Mat ThreadCapture::get_frame() {
   cv::VideoCapture camera(_camera.id);
 
   if (!camera.isOpened()) {
@@ -10,46 +10,53 @@ void ThreadCapture::get_frame() {
                   _camera.name);
   }
 
-  camera >> frame;
+  camera.read(_frame);
 
-  if (frame.empty()) {
+  if (_frame.empty()) {
     spdlog::warn("The camera name :{}, its frame is empty.", _camera.name);
   }
+
+  return _frame;
 }
-std::vector<ThreadCapture>
+
+void ThreadCapture::renew_frame() {
+  while (1) {
+    this->get_frame();
+    _frame_queue.push(_frame);
+  }
+}
+
+std::vector<std::unique_ptr<ThreadCapture>>
 VideoStreamCreater::capture_create(std::vector<Camera> &camera_list) {
 
-  std::vector<ThreadCapture> thread_list;
+  std::vector<std::unique_ptr<ThreadCapture>> thread_list;
   thread_list.reserve(camera_list.size());
 
   for (auto &camera : camera_list) {
 
     if (camera.check_status()) {
 
-      spdlog::info("Decteted camera {},start creat Read thread");
-      thread_list.emplace_back(ThreadCapture(camera));
+      thread_list.emplace_back(std::make_unique<ThreadCapture>(camera, 10));
 
+      spdlog::info("Decteted camera {},start creat Read thread", camera.name);
     } else {
 
-      spdlog::error("Can't decteted camera {},failed to creat Read thread");
+      spdlog::error("Can't decteted camera {},failed to creat Read thread",
+                    camera.name);
     }
   }
 
   return thread_list;
 }
 
-void Thread_pool::creat_pool(std::vector<ThreadCapture> &thread_list) {
-  boost::asio::thread_pool pool(thread_list.size() + 2);
+void Thread_pool::creat_pool(
+    std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
+    std::function<void(ThreadCapture *)> inference_func) {
+  m_pool = std::make_unique<boost::asio::thread_pool>(thread_list.size() + 2);
 
   for (auto &thread : thread_list) {
-
-    ThreadCapture *ptr = &thread;
-
-    boost::asio::post(pool, [ptr]() {
-      ptr->get_frame();
-      return;
-    });
+    ThreadCapture *raw_ptr = thread.get();
+    boost::asio::post(
+        *m_pool, [&, raw_ptr, inference_func]() { inference_func(raw_ptr); });
   }
-
-  // 这里添加推理逻辑
 }

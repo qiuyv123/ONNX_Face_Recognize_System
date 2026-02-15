@@ -1,17 +1,32 @@
+#include "Config_Loader.h"
 #include "Inference.h"
 
 Ort::Value FeatureDet::Preprocess(const cv::Mat &frame,
                                   SCRFD::FaceInfo &face_info) {
   float dst_landmarks[5][2] = {
-      {38.2946f, 51.6963f}, // 左眼
-      {73.5318f, 51.5014f}, // 右眼
-      {56.0252f, 71.7366f}, // 鼻子
-      {41.5493f, 92.3655f}, // 左嘴角
-      {70.7299f, 92.2041f}  // 右嘴角
+      {65.6469f, 88.6222f},  // 左眼
+      {126.0545f, 88.2881f}, // 右眼
+      {96.0432f, 122.9770f}, // 鼻子 (X=96，绝对居中)
+      {71.2273f, 158.3408f}, // 左嘴角
+      {121.2513f, 158.0642f} // 右嘴角
   };
 
   std::vector<cv::Point2f> dst_pts;
   std::vector<cv::Point2f> src_pts;
+
+  auto show_point = [&](cv::Mat frame, std::vector<cv::Point2f> points) {
+    cv::Mat src = frame.clone();
+    for (int i = 0; i < 5; ++i) {
+      cv::Point2f pt = points[i];
+      // 画圆圈
+      cv::circle(src, pt, 5, cv::Scalar(0, 0, 255), -1);
+      // 写序号 (0,1,2,3,4)
+      cv::putText(src, std::to_string(i), pt, cv::FONT_HERSHEY_SIMPLEX, 1.0,
+                  cv::Scalar(0, 255, 0), 2);
+    }
+    cv::imshow("1. Source (Check Order)", src);
+    cv::waitKey(0);
+  };
 
   for (int i = 0; i < 5; ++i) {
     src_pts.push_back(face_info.landmarks[i]);
@@ -23,7 +38,8 @@ Ort::Value FeatureDet::Preprocess(const cv::Mat &frame,
   cv::invertAffineTransform(trans_mat, invt_mat);
 
   cv::warpAffine(frame, _cvt_frame, trans_mat, cv::Size(192, 192));
-
+  show_point(frame, src_pts);
+  show_point(_cvt_frame, dst_pts);
   return this->mat_to_tensor(_cvt_frame, input_shapes);
 }
 
@@ -67,6 +83,8 @@ std::vector<Ort::Value> FeatureDet::RunInference(const cv::Mat &frame,
   return output_tensors;
 }
 
+#pragma optimize("", off)
+
 std::vector<std::vector<cv::Point2f>>
 FeatureDet::Postprocess(std::vector<Ort::Value> &output_tensors) {
   if (this->invt_mat.type() != CV_64F) {
@@ -107,3 +125,5 @@ FeatureDet::Postprocess(std::vector<Ort::Value> &output_tensors) {
 
   return batch_landmarks;
 }
+
+#pragma optimize("", on)

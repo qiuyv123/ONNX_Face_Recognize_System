@@ -1,8 +1,0 @@
-"filename", "language", "C++", "comment", "blank", "total"
-"d:\A_Qtprogram\Face_reco\common\src\Algorithm\Cameras.cpp", "C++", 15, 0, 8, 23
-"d:\A_Qtprogram\Face_reco\common\src\Algorithm\FaceEngine.cpp", "C++", 95, 6, 27, 128
-"d:\A_Qtprogram\Face_reco\common\src\Algorithm\Inference.cpp", "C++", 72, 4, 22, 98
-"d:\A_Qtprogram\Face_reco\common\src\Algorithm\VideoStreamCreater.cpp", "C++", 39, 1, 16, 56
-"d:\A_Qtprogram\Face_reco\common\src\Config_Loader.cpp", "C++", 43, 14, 15, 72
-"d:\A_Qtprogram\Face_reco\common\src\main.cpp", "C++", 45, 15, 13, 73
-"Total", "-", 309, 40, 101, 450

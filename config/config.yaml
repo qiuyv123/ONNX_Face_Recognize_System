@@ -13,6 +13,20 @@ cameras:
 
 
 models_path:
-    buffalo_s: 'D:\A_Qtprogram\Face_reco\models\buffalo_s'
+    default:
+      det_500m: "models/buffalo_s/det_500m.onnx"
+      2d106det: "models/buffalo_s/2d106det.onnx"
+      1k3d68: "models/buffalo_s/1k3d68.onnx"
+      MiniFASNetV2: "models/buffalo_s/2.7_80x80_MiniFASNetV2.onnx"
+      genderage: "models/buffalo_s/genderage.onnx"
+      w600k_mbf: "models/buffalo_s/w600k_mbf.onnx"
+    quantization:
+      det_500m_int8: "models/Quantization/1k3d68_int8.onnx"
+      2d106det_int8: "models/Quantization/2d106det_int8.onnx"
+      1k3d68_int8: "models/Quantization/1k3d68_int8.onnx"
+      MiniFASNetV2_int8: "models/Quantization/2.7_80x80_MiniFASNetV2_int8.onnx"
+      genderage_int8: "models/Quantization/genderage_int8.onnx"
+      w600k_mbf_int8: "models/Quantization/w600k_mbf_int8.onnx"
 
-    MiniFASNetV2: 'D:\A_Qtprogram\Face_reco\models\2.7_80x80_MiniFASNetV2.onnx'
+    
+    

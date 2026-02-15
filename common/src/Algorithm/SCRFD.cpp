@@ -87,9 +87,15 @@ void SCRFD::decode_stride_data(std::vector<SCRFD::FaceInfo> &candidates,
     face.rect = creat_real_rect(d_left, d_top, d_right, d_bottom);
 
     for (int k = 0; k < 5; ++k) {
-      float kx = x + kps_ptr[i * 10 + k * 2] * stride;
-      float ky = y + kps_ptr[i * 10 + k * 2 + 1] * stride;
-      face.landmarks.push_back(cv::Point2f(kx, ky));
+      float net_x = x + kps_ptr[i * 10 + k * 2] * stride;
+      float net_y = y + kps_ptr[i * 10 + k * 2 + 1] * stride;
+
+      // 2. 【核心修复】映射回原图坐标
+      // 必须乘上对应的缩放系数！
+      float real_x = net_x * scale_x;
+      float real_y = net_y * scale_y;
+
+      face.landmarks.push_back(cv::Point2f(real_x, real_y));
     }
 
     _candidates.push_back(face);

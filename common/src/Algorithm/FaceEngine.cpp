@@ -116,7 +116,7 @@ std::vector<Ort::Value> onnx_engine_base::RunInference(const cv::Mat &frame,
         session->Run(Ort::RunOptions{nullptr}, input_names_char.data(),
                      &input_tensor, input_names_char.size(),
                      output_names_char.data(), output_names_char.size());
-    std::cout << "Done!" << std::endl;
+    spdlog::info(" RunInference Done !");
 
     assert(output_tensors.size() == output_names.size() &&
            output_tensors[0].IsTensor());

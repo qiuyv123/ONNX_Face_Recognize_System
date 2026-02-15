@@ -1,0 +1,29 @@
+---
+Language:        Cpp
+# 基于 Google 风格（比较紧凑），也可以改成 LLVM
+BasedOnStyle:  Google
+
+# 1. 关键设置：行宽限制。建议 120 或 0 (0代表无限宽，永远不因为长度强制换行)
+ColumnLimit:     0
+
+# 2. 括号位置：Attach 代表左大括号 { 不换行 (像 Java/JS)
+# 如果你喜欢 C# 风格的 { 独占一行，改成 Allman
+BreakBeforeBraces: Attach
+
+# 3. 参数打包：设置为 true 会尽量把参数挤在同一行
+BinPackArguments: true
+BinPackParameters: true
+
+# 4. 函数声明相关
+# 允许短函数写在一行，例如 void func() { return; }
+AllowShortFunctionsOnASingleLine: Inline
+
+# 5. 对齐方式
+# 解决图3那种奇怪的缩进。如果设为 DontAlign，参数换行后只会缩进4格，而不是对齐到括号
+AlignAfterOpenBracket: Align
+
+# 缩进宽度 (通常是 4 或 2)
+IndentWidth:     4
+TabWidth:        4
+UseTab:          Never
+...

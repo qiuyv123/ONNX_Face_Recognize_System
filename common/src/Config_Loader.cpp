@@ -1,5 +1,6 @@
 ﻿#include "Config_Loader.h"
 #include "Camera.h"
+
 std::vector<Camera> ConfigLoader::yaml_camera_praser(std::string yaml_path) {
   std::vector<Camera> cameras_list;
 
@@ -33,28 +34,48 @@ std::vector<Camera> ConfigLoader::yaml_camera_praser(std::string yaml_path) {
   }
 }
 
-std::map<std::string, std::string> yaml_model_parser(std::string yaml_path) {
-  std::map<std::string, std::string> model_map;
-
+std::map<std::string, std::map<int, ModelInfo>>
+ConfigLoader::yaml_model_praser(std::string yaml_path) {
+  std::map<std::string, std::map<int, ModelInfo>> model_list;
   try {
     YAML::Node config = YAML::LoadFile(yaml_path);
 
-    if (config["models_path"]) {
-      for (YAML::const_iterator it = config["models_path"].begin();
-           it != config["models_path"].end(); ++it) {
-        // it->first 是键 (例如 buffalo_s)
-        // it->second 是值 (例如 D:\...)
-        std::string name = it->first.as<std::string>();
-        std::string path = it->second.as<std::string>();
+    int list_index = 0;
+    int model_index = 0;
 
-        model_map[name] = path;
+    if (config["models_path"]) {
+      for (YAML::const_iterator group_it = config["models_path"].begin();
+           group_it != config["models_path"].end(); ++group_it) {
+        std::map<int, ModelInfo> current_group_map; // 创建当前组的 map
+        int model_index = 0;
+
+        std::string group_name = group_it->first.as<std::string>();
+        // 获取该组下的模型列表节点
+        YAML::Node model_map_node = group_it->second;
+        for (YAML::const_iterator model_it = model_map_node.begin();
+             model_it != model_map_node.end(); ++model_it) {
+
+          // 使用内层迭代器 model_it 获取数据
+          std::string name =
+              model_it->first.as<std::string>(); // Key: "det_500m"
+          std::string path =
+              model_it->second.as<std::string>(); // Value: "models/..."
+
+          ModelInfo modelinfo(name, path);
+          // modelinfo.show_modelinfo(); // 可选：打印调试
+
+          // 存入当前组的 map
+          current_group_map[model_index] = modelinfo;
+          model_index++;
+        }
+        model_list[group_name] = current_group_map;
       }
+
+      return model_list;
     }
   } catch (const std::exception &e) {
     std::cerr << "解析失败: " << e.what() << std::endl;
   }
-
-  return model_map;
 }
 
 /*int main() {

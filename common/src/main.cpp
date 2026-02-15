@@ -1,6 +1,8 @@
+#include "FaceRecoBackend.h"
 #include <QDebug> // 加上这个方便调试
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QUrl>
 
 #include "spdlog/sinks/rotating_file_sink.h"
@@ -43,8 +45,13 @@ int main(int argc, char *argv[]) {
   // QApplication
   QGuiApplication app(argc, argv);
 
-  QQmlApplicationEngine engine;
+  auto *liveImageProvider = new LiveImageProvider();
 
+  // 2. 实例化 Backend，并把 Provider 传进去
+  FaceRecoBackend backend(liveImageProvider);
+  QQmlApplicationEngine engine;
+  engine.addImageProvider("live", liveImageProvider);
+  engine.rootContext()->setContextProperty("backend", &backend);
   // ⚠️ 核心关键点：QML 路径
   // 这里的路径是由 CMake 中的配置拼接而成的：
   // "qrc" + RESOURCE_PREFIX + URI + 文件相对路径
@@ -56,10 +63,7 @@ int main(int argc, char *argv[]) {
       &engine, &QQmlApplicationEngine::objectCreated, &app,
       [url](QObject *obj, const QUrl &objUrl) {
         if (!obj && url == objUrl) {
-          qCritical() << "❌ 致命错误：无法加载 QML 文件！";
-          qCritical() << "试图加载的路径是：" << url.toString();
-          qCritical()
-              << "请检查 main.cpp 里的 url 路径是否与 CMakeLists.txt 一致。";
+          qCritical() << "❌ 致命错误: QML 加载失败，程序即将退出！";
           QCoreApplication::exit(-1);
         } else {
           qDebug() << "✅ QML 加载成功！";

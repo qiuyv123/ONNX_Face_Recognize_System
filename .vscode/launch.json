@@ -11,7 +11,7 @@
             "environment": [
                 {
                     "name": "PATH",
-                    "value": "${env:PATH};F:/IDE/QT/6.8.3/msvc2022_64/bin;F:/tools/CppTool/Other_Libs/onnxruntime-win-x64-gpu-1.23.2/lib"
+                    "value": "F:/IDE/QT/6.8.3/msvc2022_64/bin;${env:PATH};F:/tools/CppTool/Other_Libs/onnxruntime-win-x64-gpu-1.23.2/lib"
                 },
                 {
                     "name": "QT_QPA_PLATFORM_PLUGIN_PATH",

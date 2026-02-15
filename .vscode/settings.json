@@ -38,6 +38,24 @@
         "CMAKE_PREFIX_PATH": "F:/IDE/QT/6.8.3/msvc2022_64",
         "CMAKE_TOOLCHAIN_FILE": "F:/tools/CppTool/vcpkg/scripts/buildsystems/vcpkg.cmake"
     },
+
+    "qml.importPaths": [
+        "F:/IDE/QT/6.8.3/msvc2022_64/qml",
+        "${workspaceFolder}/common/qml",
+        "${workspaceFolder}/build"
+    ],
+    
+    "qt.qml.importPaths": [
+        "F:/IDE/QT/6.8.3/msvc2022_64/qml",
+        "${workspaceFolder}/common/qml", 
+        "${workspaceFolder}/build"
+    ],
+    
+    // 3. 环境变量补充 (双重保险)
+    "terminal.integrated.env.windows": {
+        "QML_IMPORT_PATH": "F:/IDE/QT/6.8.3/msvc2022_64/qml"
+    },
+    
     "vcpkg.target.useManifest": true,
     "vcpkg.general.enable": true,
     "vcpkg.target.installDependencies": true,

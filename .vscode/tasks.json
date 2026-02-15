@@ -1,0 +1,24 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "👀 Preview QML (qmlscene)",
+            "type": "shell",
+            "command": "F:/IDE/QT/6.8.3/msvc2022_64/bin/qmlscene.exe",
+            "args": [
+                "-I", "${workspaceFolder}/common/qml", // 添加导入路径
+                "${workspaceFolder}/common/qml/Main.qml" // 入口文件
+            ],
+            "options": {
+                "env": {
+                    "PATH": "F:/IDE/QT/6.8.3/msvc2022_64/bin;${env:PATH}"
+                }
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        }
+    ]
+}
