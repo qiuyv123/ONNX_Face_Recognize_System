@@ -92,7 +92,8 @@ qt_add_qml_module(appFace_reco
     RESOURCE_PREFIX "/qt/qml"
     QML_FILES 
      "common/qml/Main.qml"
-     "common/qml/NavButton.qml"
+     "common/qml/components/NavButton.qml"
+     "common/qml/components/VideoMonitor.qml"
 )
 
 # --- 6. 链接可执行文件 ---

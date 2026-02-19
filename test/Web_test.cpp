@@ -1,0 +1,33 @@
+#include "Camera.h"
+#include "Inference.h"
+#include "VideoStreamCreater.h"
+#include "httplib.h" // 引入你的头文件
+#include "opencv2/imgcodecs.hpp"
+#include "opencv2/opencv.hpp"
+#include "spdlog/spdlog.h"
+#include "gtest/gtest.h"
+
+TEST(Web, http_post) {
+
+  // 1. 创建客户端对象，目标是本机的 5000 端口
+  httplib::Client cli("http://localhost:5000");
+
+  // 2. 准备要发送的 JSON 字符串 (这里手动拼一个简单的，后续你可以用
+  // nlohmann/json 库)
+  std::string json_data =
+      R"({"name": "张三", "score": 98.5, "action": "face_upload"})";
+
+  // 3. 发送 POST 请求
+  // 参数：(路径, 数据, Content-Type)
+  if (auto res = cli.Post("/upload", json_data, "application/json")) {
+    // 请求成功发送，并且服务器给了响应
+    if (res->status == 200) {
+      spdlog::info("success!");
+    } else {
+      spdlog::error("Fail to connect");
+    }
+  } else {
+    // 请求根本没发出去（比如 Python 没启动，或者端口写错了）
+    auto err = res.error();
+  }
+}

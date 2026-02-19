@@ -57,6 +57,59 @@ ModelRunner::get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face) {
   return landmarks;
 }
 
+bool ModelRunner::reco_result(cv::Mat &frame, cv::Mat current_frame) {
+  std::string model_path =
+      "D:/A_Qtprogram/Face_reco/models/Quantization/w600k_mbf_int8.onnx";
+
+  if (!(std::filesystem::exists(model_path))) {
+    spdlog::error("模型文件不存在: {}", model_path);
+  }
+
+  ExtractFeature w600k("w600k", model_path);
+
+  float src_points[5][2] = {
+      {38.2946f, 51.6963f}, // 左眼
+      {73.5318f, 51.5014f}, // 右眼
+      {56.0252f, 71.7366f}, // 鼻尖
+      {41.5493f, 92.3655f}, // 左嘴角
+      {70.7299f, 92.2041f}  // 右嘴角
+  };
+
+  if (frame.empty() || current_frame.empty()) {
+
+    spdlog::error("Read TARGET picture FAILED!");
+  } else {
+    spdlog::info("Read picture success!");
+  }
+
+  SCRFD::FaceInfo face = ModelRunner::SCRFD_get_face(frame)[0];
+  SCRFD::FaceInfo current_face =
+      ModelRunner::SCRFD_get_face(current_frame)[0]; // 获取人脸
+
+  cv::Mat aligned_face_1 = w600k.AlignFace(frame, face.landmarks, src_points);
+  cv::Mat aligned_face_2 =
+      w600k.AlignFace(current_frame, current_face.landmarks,
+                      src_points); // 进行放射变换
+
+  std::vector<Ort::Value> output_regist_tensor =
+      w600k.RunInference(aligned_face_1);
+
+  std::vector<Ort::Value> output_current_tensor =
+      w600k.RunInference(aligned_face_2);
+
+  ExtractFeature::FaceVector target_vector;
+  ExtractFeature::FaceVector current_vector;
+  target_vector = w600k.Postprocess(output_regist_tensor);
+  current_vector = w600k.Postprocess(output_current_tensor);
+
+  float score = w600k.CalculateSimilarity(target_vector.feature_vector,
+                                          current_vector.feature_vector);
+
+  spdlog::info("Similarity Score: {}", score);
+
+  return w600k.CheckEqual(score, w600k.target_score);
+};
+
 void ModelRunner::draw_on(
     cv::Mat &image, const std::vector<SCRFD::FaceInfo> &faces,
     const std::vector<std::vector<cv::Point2f>> &landmarks_list) {

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "components"
 
 ApplicationWindow {
     id: window
@@ -120,7 +121,7 @@ ApplicationWindow {
                     property color textColor: "white"
                     
                     Layout.fillWidth: true; Layout.fillHeight: true
-                    Text { id: txt; color: parent.textColor; anchors.centerIn: parent; font.pixelSize: 14 }
+                    Text { id: txt1; color: parent.textColor; anchors.centerIn: parent; font.pixelSize: 14 }
                 }
 
                 RowLayout {
@@ -137,9 +138,7 @@ ApplicationWindow {
                     Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 5
                     
                     model: ListModel {
-                        ListElement { time: "10:01:22"; camId: "CAM_01"; loc: "正门"; name: "张三"; status: "Access Granted"; score: "98%" }
-                        ListElement { time: "10:05:45"; camId: "CAM_02"; loc: "办公区"; name: "李四"; status: "Access Granted"; score: "96%" }
-                        ListElement { time: "10:11:09"; camId: "CAM_01"; loc: "正门"; name: "未知人员"; status: "Access Denied"; score: "0%" }
+                       id : historyModel
                     }
 
                     delegate: Rectangle {
@@ -168,6 +167,30 @@ ApplicationWindow {
                         }
                     }
                 }
+
+                Connections {
+    target: backend // 绑定你在 main.cpp 里注册的那个 C++ 对象
+
+    // 接收 C++ 的 faceRecognized 信号
+    // 注意：信号名在 QML 里会自动变成 on + 首字母大写 (onFaceRecognized)
+    function onFaceRecognized(time, camId, loc, name, status, score) {
+        
+        // 关键动作：把收到的数据动态追加到 ListModel 中
+        historyModel.append({
+            "time": time,
+            "camId": camId,
+            "loc": loc,
+            "name": name,
+            "status": status,
+            "score": score
+        })
+
+        // 可选：如果列表太长，你可以控制最多显示 100 条
+        if (historyModel.count > 100) {
+            historyModel.remove(0, 1) // 删掉最老的一条
+        }
+    }
+}
             }
         }
     }

@@ -51,6 +51,18 @@ cv::Mat ExtractFeature::AlignFace(const cv::Mat &src_img,
   return aligned_face;
 }
 
+bool ExtractFeature::CheckEqual(float score, float target_score) {
+  if (score > target_score) {
+    spdlog::info("The score is Satisfy the conditions ");
+    spdlog::info("success!");
+    return true;
+  } else {
+    spdlog::error("Not Satisfy the conditions");
+    spdlog::error("Not equal person");
+    return false;
+  }
+}
+
 float ExtractFeature::CalculateSimilarity(const std::vector<float> &v1,
                                           const std::vector<float> &v2) {
   if (v1.size() != v2.size())
