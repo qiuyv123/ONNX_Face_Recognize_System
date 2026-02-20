@@ -17,6 +17,42 @@ public:
   ThreadCapture(Camera &cam, size_t size = 10)
       : _camera(cam), _frame_queue(size) {}
 
+  ~ThreadCapture() {
+    stop(); // 析构时确保线程退出
+    if (_thread.joinable()) {
+      _thread.join();
+    }
+  }
+
+  void start() {
+    if (_running)
+      return; // 防止重复启动
+
+    _running = true;
+    _frame_queue.is_stopped = false;
+
+    // 关键：成员函数作为线程入口，必须传递 this 指针
+    _thread = std::thread(&ThreadCapture::renew_frame, this);
+
+    // 可选：设置线程优先级（Linux）
+    // set_high_priority(m_worker_thread.native_handle());
+  }
+
+  // 优雅停止线程
+  void stop() {
+    if (!_running)
+      return;
+
+    _running = false;
+    _frame_queue.is_stopped = true;
+    _frame_queue.cdn_var.notify_all(); // 唤醒可能阻塞在 wait() 的线程
+
+    // 注意：不要在这里 join()，避免死锁，交给析构函数或外部控制
+  }
+
+  // 获取线程是否正在运行
+  bool is_running() const { return _running; }
+
   cv::Mat get_frame();
 
   void renew_frame();
@@ -27,6 +63,8 @@ public:
   cv::Mat _frame;
 
   Camera &_camera;
+
+  cv::VideoCapture _cap;
 
   int id = _camera.id;
 
@@ -73,6 +111,8 @@ public:
     }
   };
 
+  std::thread _thread; // 管理线程生命周期
+  std::atomic<bool> _running = false;
   Latest_Frame_queue _frame_queue;
 };
 

@@ -142,6 +142,7 @@ public:
   static bool liveness_detect(cv::Mat &frame, float score = 0.6);
 
   static bool reco_result(cv::Mat &frame, cv::Mat current_frame);
+
   static void
   draw_on(cv::Mat &image, const std::vector<SCRFD::FaceInfo> &faces,
           const std::vector<std::vector<cv::Point2f>> &landmarks_list);

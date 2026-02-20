@@ -3,14 +3,13 @@
 #include <functional>
 
 cv::Mat ThreadCapture::get_frame() {
-  cv::VideoCapture camera(_camera.id);
 
-  if (!camera.isOpened()) {
+  if (!_cap.isOpened()) {
     spdlog::error("Fail to creat VideoCapture: open camera {} failed.",
                   _camera.name);
   }
 
-  camera.read(_frame);
+  _cap.read(_frame);
 
   if (_frame.empty()) {
     spdlog::warn("The camera name :{}, its frame is empty.", _camera.name);
@@ -20,10 +19,24 @@ cv::Mat ThreadCapture::get_frame() {
 }
 
 void ThreadCapture::renew_frame() {
-  while (1) {
+  _cap.open(_camera.id);
+
+  spdlog::info("Camera {} opened successfully", _camera.name);
+  while (_running) {
     this->get_frame();
+
+    if (_frame.empty()) {
+
+      spdlog::error("The camera {} can't get frame!", _camera.name);
+      // 读取失败，短暂休眠避免 CPU 空转
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+      continue;
+    }
+
     _frame_queue.push(_frame);
   }
+
+  spdlog::info("Camera {} capture thread stopped", _camera.id);
 }
 
 std::vector<std::unique_ptr<ThreadCapture>>
@@ -56,6 +69,7 @@ void Thread_pool::creat_pool(
 
   for (auto &thread : thread_list) {
     ThreadCapture *raw_ptr = thread.get();
+
     boost::asio::post(
         *m_pool, [&, raw_ptr, inference_func]() { inference_func(raw_ptr); });
   }

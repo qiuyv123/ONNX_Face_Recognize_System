@@ -34,7 +34,7 @@ class Utils {
 public:
   static void show_img(cv::Mat &frame) {
     cv::imshow("1", frame);
-    cv::waitKey(0);
+    cv::waitKey(1);
   }
 };
 

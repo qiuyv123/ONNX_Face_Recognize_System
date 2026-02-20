@@ -1,5 +1,6 @@
 
 #include "Camera.h"
+#include "Config_Loader.h"
 #include "Inference.h"
 #include "VideoStreamCreater.h"
 #include "opencv2/imgcodecs.hpp"
@@ -108,6 +109,7 @@ TEST(VideoTest, SCRFD_Video_test) {
 }
 
 TEST(VideoTest, Run_Inference) {
+
   Camera test_camera(1, "philips", "local", "left_below", true);
 
   QueueWithLock<InferenceResult> res_queue; // 存放推理结果队列
@@ -176,4 +178,51 @@ TEST(VideoTest, Run_Inference) {
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
   };
+}
+TEST(Thread, video_read) {
+  Camera test_camera(1, "philips", "local", "left_below", true);
+
+  ThreadCapture thread(test_camera);
+
+  thread.start();
+
+  cv::Mat frame;
+  if (thread.fetch_latest_frame(frame)) {
+    spdlog::info("Got frame: {}x{}", frame.rows, frame.cols);
+    Utils::show_img(frame);
+  } else {
+    spdlog::error("Failed to fetch frame");
+  }
+}
+
+TEST(Thread, S_video_read) {
+  Camera test_camera(1, "philips", "local", "left_below", true);
+  ThreadCapture thread(test_camera);
+  thread.start();
+
+  spdlog::info("Press 'q' to quit");
+
+  while (true) {
+    cv::Mat frame;
+
+    // 阻塞等待新帧
+    if (!thread.fetch_latest_frame(frame)) {
+      spdlog::error("Failed to fetch frame");
+      break;
+    }
+
+    if (frame.empty()) {
+      continue;
+    }
+
+    cv::imshow("Camera " + std::to_string(test_camera.id), frame);
+
+    int key = cv::waitKey(1); // 等待 1ms
+    if (key == 'q' || key == 'Q' || key == 27) {
+      break;
+    }
+  }
+
+  thread.stop();
+  cv::destroyAllWindows();
 }
