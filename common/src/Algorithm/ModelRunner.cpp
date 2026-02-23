@@ -1,4 +1,5 @@
 #include "Inference.h"
+
 #include <opencv2/opencv.hpp>
 #include <vector>
 std::vector<SCRFD::FaceInfo> ModelRunner::SCRFD_get_face(cv::Mat &frame) {
@@ -23,7 +24,7 @@ std::vector<SCRFD::FaceInfo> ModelRunner::SCRFD_get_face(cv::Mat &frame) {
   return selected_persons;
 }
 
-bool ModelRunner::liveness_detect(cv::Mat &frame, float score) {
+bool ModelRunner::liveness_detect(cv::Mat &frame, float Expectedscore) {
 
   std::string model_path =
       "D:/A_Qtprogram/Face_reco/models/2.7_80x80_MiniFASNetV2.onnx";
@@ -36,7 +37,7 @@ bool ModelRunner::liveness_detect(cv::Mat &frame, float score) {
 
   spdlog::info("the score is {}", result.score);
 
-  if (result.score > score)
+  if (result.score > Expectedscore)
     return true;
   else
     return false;
@@ -97,8 +98,8 @@ bool ModelRunner::reco_result(cv::Mat &frame, cv::Mat current_frame) {
   std::vector<Ort::Value> output_current_tensor =
       w600k.RunInference(aligned_face_2);
 
-  ExtractFeature::FaceVector target_vector;
-  ExtractFeature::FaceVector current_vector;
+  FaceVector target_vector;
+  FaceVector current_vector;
   target_vector = w600k.Postprocess(output_regist_tensor);
   current_vector = w600k.Postprocess(output_current_tensor);
 
@@ -109,6 +110,27 @@ bool ModelRunner::reco_result(cv::Mat &frame, cv::Mat current_frame) {
 
   return w600k.CheckEqual(score, w600k.target_score);
 };
+
+void ModelRunner::StartInference(cv::Mat frame,
+                                 std::unique_ptr<ThreadCapture> videothread) {
+  std::vector<SCRFD::FaceInfo> faces = SCRFD_get_face(frame);
+
+  bool is_real_person = liveness_detect(frame);
+
+  if (!is_real_person) {
+    spdlog::warn("Fake Face on Cam {}", videothread->_camera.id);
+  }
+
+  for (const auto &face : faces) {
+    // 1. 画框 (绿色)
+    cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
+
+    // 2. 画置信度 (红色文字)
+    std::string score_text = cv::format("%.2f", face.score);
+    cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
+                cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
+  }
+}
 
 void ModelRunner::draw_on(
     cv::Mat &image, const std::vector<SCRFD::FaceInfo> &faces,

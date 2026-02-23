@@ -44,14 +44,18 @@ find_package(GTest CONFIG REQUIRED)
 # 所有的业务逻辑、算法、相机控制都放在这里编译
 add_library(FaceRecoCore STATIC
     "${SRC_DIR}/Config_Loader.cpp"
-    "${SRC_DIR}/VideoStream/Cameras.cpp"
+    
     "${SRC_DIR}/Algorithm/FaceEngine.cpp"
     "${SRC_DIR}/Algorithm/SCRFD.cpp"
     "${SRC_DIR}/Algorithm/w600k_mbf.cpp"
     "${SRC_DIR}/Algorithm/2d106det.cpp"
     "${SRC_DIR}/Algorithm/MiniFASNetV2.cpp"
     "${SRC_DIR}/Algorithm/ModelRunner.cpp"
+
+    "${SRC_DIR}/VideoStream/Cameras.cpp"
     "${SRC_DIR}/VideoStream/VideoStreamCreater.cpp"
+
+    "${SRC_DIR}/Database/RecordSQLite.cpp"
     # 如果你把 FaceRecoBackend 写成了 .cpp，也要加在这里
     # "${SRC_DIR}/FaceRecoBackend.cpp" 
 )
@@ -61,6 +65,8 @@ target_include_directories(FaceRecoCore PUBLIC
     ${INCLUDE_DIR}
     "${INCLUDE_DIR}/Algorithm"
     "${INCLUDE_DIR}/VideoStream"
+    "${INCLUDE_DIR}/Web"
+    "${INCLUDE_DIR}/Database"
     "${INCLUDE_DIR}/Qt"
     ${OpenCV_INCLUDE_DIRS}
     "${ORT_CUDA_ROOT}/include"

@@ -1,5 +1,5 @@
 #include "Inference.h"
-ExtractFeature::FaceVector
+FaceVector
 ExtractFeature::Postprocess(std::vector<Ort::Value> &output_tensors) {
   const float *feature_ptr = output_tensors[0].GetTensorMutableData<float>();
 

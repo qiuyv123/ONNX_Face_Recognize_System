@@ -39,6 +39,7 @@ private:
 
 // --- 定义 Backend ---
 class FaceRecoBackend : public QObject {
+
 Q_OBJECT // 必须加上这个宏，才能使用信号槽
     public : explicit FaceRecoBackend(LiveImageProvider *provider,
                                       QObject *parent = nullptr)
@@ -137,3 +138,16 @@ private:
     cap.release();
   }
 };
+
+/*
+class DatabaseManager : public QObject {
+  Q_OBJECT
+public:
+  explicit DatabaseManager(QObject *parent = nullptr);
+  Q_INVOKABLE bool saveRecord(const QString &time, const QString &camId,
+                              const QString &loc, const QString &name,
+                              const QString &status, double score);
+  Q_INVOKABLE QVariantList loadHistory(int limit);
+  Q_INVOKABLE bool clearHistory();
+  Q_INVOKABLE bool exportToCSV(const QString &filePath);
+};*/

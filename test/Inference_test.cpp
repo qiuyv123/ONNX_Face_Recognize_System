@@ -184,8 +184,8 @@ TEST(InferenceTest, ExtractFeature) {
   std::vector<Ort::Value> output_current_tensor =
       extc_f.RunInference(aligned_face_2);
 
-  ExtractFeature::FaceVector target_vector;
-  ExtractFeature::FaceVector current_vector;
+  FaceVector target_vector;
+  FaceVector current_vector;
   target_vector = extc_f.Postprocess(output_regist_tensor);
   current_vector = extc_f.Postprocess(output_current_tensor);
 
@@ -241,9 +241,6 @@ TEST(SanityCheck, SingleThread_SCRFD_Test) {
   cv::Mat frame;
   int frame_count = 0;
 
-  // ---------------------------------------------------------
-  // 2. 主循环 (读取 -> 推理 -> 显示)
-  // ---------------------------------------------------------
   while (true) {
     // A. 读取一帧
     cap >> frame;

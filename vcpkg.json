@@ -5,7 +5,9 @@
         "boost-asio",
         "boost-system",
         "gtest",
+        "sqlite3",
         "yaml-cpp",
+        "nlohmann-json",
         {
             "name": "opencv",
             "features": [

@@ -1,14 +1,46 @@
 #include "FaceEngine.h"
+#include "VideoStreamCreater.h"
 
 #include <filesystem>
 #include <opencv2/core.hpp>
 #include <opencv2/dnn.hpp>
 #include <opencv2/opencv.hpp>
 
+struct rerference_points {
+  float align_reference_point[5][2] = {
+      {38.2946f, 51.6963f}, // 左眼
+      {73.5318f, 51.5014f}, // 右眼
+      {56.0252f, 71.7366f}, // 鼻尖
+      {41.5493f, 92.3655f}, // 左嘴角
+      {70.7299f, 92.2041f}  // 右嘴角
+  };
+};
+
+extern rerference_points refer_points;
+
 struct InferenceResult {
   int id;
   cv::Mat image;
   bool is_live;
+};
+
+struct FaceVector {
+  FaceVector() {}
+
+  FaceVector(int id, std::string name, std::vector<float> feature_vector)
+      : _id(id), _name(name), feature_vector(feature_vector) {
+    spdlog::info("new User id: {},name: {}", id, name);
+  }
+
+  void SetAttribute(int id, std::string name) {
+    _id = id;
+    _name = name;
+  }
+  std::vector<float> feature_vector;
+
+private:
+  int _id = 000;
+  std::string _name = "null";
 };
 
 class MiniFASNetV2 : public onnx_engine_base {
@@ -100,11 +132,6 @@ private:
 
 class ExtractFeature : public onnx_engine_base {
 public:
-  struct FaceVector {
-    int id = 000;
-    std::string name = "null";
-    std::vector<float> feature_vector;
-  };
   ExtractFeature(std::string name, std::string path) : onnx_engine_base(name) {
     onnx_engine_base::load_session(name, path);
 
@@ -139,9 +166,31 @@ public:
   static std::vector<std::vector<cv::Point2f>>
   get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face);
 
-  static bool liveness_detect(cv::Mat &frame, float score = 0.6);
+  static bool liveness_detect(cv::Mat &frame, float Expectedscore = 0.6);
+
+  static FaceVector ExtractUserFeature(cv::Mat frame, int id, std::string name,
+                                       SCRFD::FaceInfo face) {
+    std::string model_path =
+        "D:/A_Qtprogram/Face_reco/models/Quantization/w600k_mbf_int8.onnx";
+
+    ExtractFeature w600k("feature", model_path);
+
+    cv::Mat aligned_face = w600k.AlignFace(frame, face.landmarks,
+                                           refer_points.align_reference_point);
+
+    std::vector<Ort::Value> output_tensor = w600k.RunInference(aligned_face);
+
+    FaceVector Userfeature = w600k.Postprocess(output_tensor);
+
+    Userfeature.SetAttribute(id, name);
+
+    return Userfeature;
+  }
 
   static bool reco_result(cv::Mat &frame, cv::Mat current_frame);
+
+  static void StartInference(cv::Mat frame,
+                             std::unique_ptr<ThreadCapture> videothread);
 
   static void
   draw_on(cv::Mat &image, const std::vector<SCRFD::FaceInfo> &faces,

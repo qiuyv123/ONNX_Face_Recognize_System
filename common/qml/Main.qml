@@ -18,6 +18,18 @@ ApplicationWindow {
         function startRecognition() { console.log("【模拟】开始识别..."); }
     }
 
+
+
+         property var cameraListFromBackend: [
+        {id: "CAM-001", name: "大门摄像头", location: "东门入口", active: true},
+        {id: "CAM-002", name: "大厅摄像头", location: "一楼大厅", active: false},
+        {id: "CAM-003", name: "停车场摄像头", location: "地下B1", active: true}
+    ]
+    
+    // 当前选中的摄像机ID（可持久化到Settings）
+    property string selectedCameraId: "CAM-001"
+
+
     // --- 1. 页面内容区 ---
     StackView {
         id: contentStack
@@ -43,12 +55,12 @@ ApplicationWindow {
         Rectangle { width: 1; height: parent.height; anchors.right: parent.right; color: "black"; opacity: 0.5 }
 
         Timer { id: closeTimer; interval: 300; onTriggered: navBar.isExpanded = false }
-
+        Timer {id:openTimer;interval:500;onTriggered: navBar.isExpanded=true }
         MouseArea {
             id: navMouseArea
             anchors.fill: parent
             hoverEnabled: true
-            onEntered: { closeTimer.stop(); navBar.isExpanded = true }
+            onEntered: { openTimer.start()}
             onExited: { closeTimer.start() }
         }
 
@@ -79,6 +91,32 @@ ApplicationWindow {
     Component {
         id: pageFaceDetect
         Item {
+
+             Selector {
+        id: cameraSelector
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.margins: 20
+        
+        // ★ 绑定数据（关键！）
+        currentCameraId: selectedCameraId  // 双向绑定当前选中
+        cameraList: cameraListFromBackend   // 绑定摄像机列表
+        
+        // ★ 监听选择变化（调用C++切换接口）
+        onCameraChanged: function(newCameraId) {
+            // 1. 更新本地状态
+            selectedCameraId = newCameraId
+            
+            // 2. 调用C++后端切换摄像机（核心！）
+            if (typeof backend !== "undefined") {
+                backend.switchCamera(newCameraId)  // ← C++ Q_INVOKABLE 函数
+            }
+            
+            // 3. 可选：显示切换提示
+            toast.show(`已切换到 ${newCameraId}`, "info")
+        }
+    }
+    
             Connections {
                 target: mockBackend
                 function onFrameReady() { liveView.source = "image://live/frame_" + Math.random() }
@@ -107,21 +145,23 @@ ApplicationWindow {
 
                 // --- 修复点 1：定义 HeaderCell ---
                 component HeaderCell: Rectangle {
-                    property alias text: txt.text
+                    property alias text: headertxt.text
                     property int w: 100
                     Layout.preferredWidth: w; Layout.fillWidth: true; height: 40; color: "#333"
-                    Text { id: txt; color: "#AAA"; anchors.centerIn: parent; font.bold: true }
+                    Text { id: headertxt; color: "#AAA"; anchors.centerIn: parent; font.bold: true }
                 }
 
                 // --- 修复点 2：修复 DataCell，暴露 font 属性 ---
                 component DataCell: Item {
-                    property alias text: txt.text
-                    // 【关键修复】把 Text 的 font 属性暴露给外部，否则外部调用 font.bold 会报错
-                    property alias font: txt.font 
+                   
                     property color textColor: "white"
                     
                     Layout.fillWidth: true; Layout.fillHeight: true
-                    Text { id: txt1; color: parent.textColor; anchors.centerIn: parent; font.pixelSize: 14 }
+                    Text { id: datatxt; color: parent.textColor; anchors.centerIn: parent; font.pixelSize: 14 }
+
+                     property alias text: datatxt.text
+                    // 【关键修复】把 Text 的 font 属性暴露给外部，否则外部调用 font.bold 会报错
+                    property alias font: datatxt.font 
                 }
 
                 RowLayout {
@@ -169,7 +209,7 @@ ApplicationWindow {
                 }
 
                 Connections {
-    target: backend // 绑定你在 main.cpp 里注册的那个 C++ 对象
+        target: backend // 绑定你在 main.cpp 里注册的那个 C++ 对象
 
     // 接收 C++ 的 faceRecognized 信号
     // 注意：信号名在 QML 里会自动变成 on + 首字母大写 (onFaceRecognized)
@@ -224,6 +264,61 @@ ApplicationWindow {
     // 4. 录入页面
     Component {
         id: pageEntry
-        Item { Text { text: "👤 人员录入页面"; color: "white"; font.pixelSize: 30; anchors.centerIn: parent } }
+       Item{
+       Connections{}
+
+
+        Selector {
+        id: cameraSelector
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.margins: 20
+        
+        // ★ 绑定数据（关键！）
+        currentCameraId: selectedCameraId  // 双向绑定当前选中
+        cameraList: cameraListFromBackend   // 绑定摄像机列表
+        
+        // ★ 监听选择变化（调用C++切换接口）
+        onCameraChanged: function(newCameraId) {
+            // 1. 更新本地状态
+            selectedCameraId = newCameraId
+            
+            // 2. 调用C++后端切换摄像机（核心！）
+            if (typeof backend !== "undefined") {
+                backend.switchCamera(newCameraId)  // ← C++ Q_INVOKABLE 函数
+            }
+            
+            // 3. 可选：显示切换提示
+            toast.show(`已切换到 ${newCameraId}`, "info")
+        }
+    }
+
+       ColumnLayout{
+        anchors.centerIn:parent
+        spacing: 20
+        Text {text:"人脸录入";color: "white"; font.pixelSize: 24;font.bold: true;Layout.alignment: Qt.AlignHCenter}
+       Rectangle {
+                    width: 640; height: 480; color: "black"; border.color: "lime"
+                    Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false }
+                }
+     
+      RowLayout {
+        Layout.alignment: Qt.AlignHCenter  // 整行居中对齐
+        spacing: 20  // 两个按钮之间的间距
+        
+        Button { 
+            text: "启动识别"
+            // Layout.alignment: Qt.AlignHCenter  // ← 去掉这个（在 RowLayout 里不需要）
+            onClicked: backend.startRecognition() 
+        }
+        
+        Button { 
+            text: "录入人脸"
+            // Layout.alignment: Qt.AlignHCenter  // ← 去掉这个
+            onClicked: backend.enrollFace()  // ← 应该是 enrollFace 不是 startRecognition
+        }
+    }
+       }
+       }
     }
 }
