@@ -2,6 +2,8 @@
 
 #include <opencv2/opencv.hpp>
 #include <vector>
+rerference_points refer_points;
+
 std::vector<SCRFD::FaceInfo> ModelRunner::SCRFD_get_face(cv::Mat &frame) {
 
   std::string model_path =
@@ -56,6 +58,26 @@ ModelRunner::get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face) {
       detect_f.Postprocess(output_tensor);
 
   return landmarks;
+}
+
+FaceVector ModelRunner::ExtractUserFeature(cv::Mat frame, int id,
+                                           std::string name,
+                                           SCRFD::FaceInfo face) {
+  std::string model_path =
+      "D:/A_Qtprogram/Face_reco/models/Quantization/w600k_mbf_int8.onnx";
+
+  ExtractFeature w600k("feature", model_path);
+
+  cv::Mat aligned_face = w600k.AlignFace(frame, face.landmarks,
+                                         refer_points.align_reference_point);
+
+  std::vector<Ort::Value> output_tensor = w600k.RunInference(aligned_face);
+
+  FaceVector Userfeature = w600k.Postprocess(output_tensor);
+
+  Userfeature.SetAttribute(id, name);
+
+  return Userfeature;
 }
 
 bool ModelRunner::reco_result(cv::Mat &frame, cv::Mat current_frame) {

@@ -55,6 +55,8 @@ add_library(FaceRecoCore STATIC
     "${SRC_DIR}/VideoStream/Cameras.cpp"
     "${SRC_DIR}/VideoStream/VideoStreamCreater.cpp"
 
+    "${SRC_DIR}/Web/FaceUploader.cpp"
+
     "${SRC_DIR}/Database/RecordSQLite.cpp"
     # 如果你把 FaceRecoBackend 写成了 .cpp，也要加在这里
     # "${SRC_DIR}/FaceRecoBackend.cpp" 

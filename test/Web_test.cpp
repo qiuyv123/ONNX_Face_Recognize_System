@@ -1,6 +1,8 @@
 #include "Camera.h"
 #include "Inference.h"
 #include "VideoStreamCreater.h"
+
+#include "FaceUploader.h"
 #include "httplib.h" // 引入你的头文件
 #include "opencv2/imgcodecs.hpp"
 #include "opencv2/opencv.hpp"
@@ -29,5 +31,24 @@ TEST(Web, http_post) {
   } else {
     // 请求根本没发出去（比如 Python 没启动，或者端口写错了）
     auto err = res.error();
+  }
+}
+
+TEST(Web, Face_post) {
+  cv::Mat img = cv::imread("D:/A_Qtprogram/Face_reco/test/picture/1.jpg");
+
+  std::vector<SCRFD::FaceInfo> faceinfo = ModelRunner::SCRFD_get_face(img);
+
+  FaceVector facevector =
+      ModelRunner::ExtractUserFeature(img, 1, "qiuyv", faceinfo[0]);
+
+  FaceUploader uploader;
+
+  uploader.configure("127.0.0.1", 5000, "", false);
+
+  if (uploader.upload_single(facevector)) {
+    spdlog::info("Upload success");
+  } else {
+    spdlog::error("Upload failed");
   }
 }

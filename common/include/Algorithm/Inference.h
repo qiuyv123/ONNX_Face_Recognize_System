@@ -1,7 +1,11 @@
+#pragma once
+
 #include "FaceEngine.h"
+
 #include "VideoStreamCreater.h"
 
 #include <filesystem>
+#include <nlohmann/json.hpp>
 #include <opencv2/core.hpp>
 #include <opencv2/dnn.hpp>
 #include <opencv2/opencv.hpp>
@@ -37,6 +41,8 @@ struct FaceVector {
     _name = name;
   }
   std::vector<float> feature_vector;
+
+  friend class FaceUploader;
 
 private:
   int _id = 000;
@@ -169,23 +175,7 @@ public:
   static bool liveness_detect(cv::Mat &frame, float Expectedscore = 0.6);
 
   static FaceVector ExtractUserFeature(cv::Mat frame, int id, std::string name,
-                                       SCRFD::FaceInfo face) {
-    std::string model_path =
-        "D:/A_Qtprogram/Face_reco/models/Quantization/w600k_mbf_int8.onnx";
-
-    ExtractFeature w600k("feature", model_path);
-
-    cv::Mat aligned_face = w600k.AlignFace(frame, face.landmarks,
-                                           refer_points.align_reference_point);
-
-    std::vector<Ort::Value> output_tensor = w600k.RunInference(aligned_face);
-
-    FaceVector Userfeature = w600k.Postprocess(output_tensor);
-
-    Userfeature.SetAttribute(id, name);
-
-    return Userfeature;
-  }
+                                       SCRFD::FaceInfo face);
 
   static bool reco_result(cv::Mat &frame, cv::Mat current_frame);
 
