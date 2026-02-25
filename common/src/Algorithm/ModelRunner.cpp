@@ -62,6 +62,23 @@ ModelRunner::get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face) {
   return landmarks;
 }
 
+std::vector<float> ModelRunner::w600k_get_feature(cv::Mat frame,
+                                                  SCRFD::FaceInfo face) {
+  std::string model_path =
+      "D:/A_Qtprogram/Face_reco/models/Quantization/w600k_mbf_int8.onnx";
+
+  ExtractFeature w600k("feature", model_path);
+
+  cv::Mat aligned_face = w600k.AlignFace(frame, face.landmarks,
+                                         refer_points.align_reference_point);
+
+  std::vector<Ort::Value> output_tensor = w600k.RunInference(aligned_face);
+
+  std::vector<float> features = w600k.Feature_vector(output_tensor);
+
+  return features;
+}
+
 FaceVector ModelRunner::ExtractUserFeature(cv::Mat frame, int id,
                                            std::string name,
                                            SCRFD::FaceInfo face) {
@@ -157,20 +174,21 @@ void ModelRunner::StartInference(ThreadCapture *cap) {
 
   bool is_real_person = liveness_detect(frame, 0.5);
 
-  if (!is_real_person) {
+  if (is_real_person) {
+    for (const auto &face : faces) {
+      // 1. 画框 (绿色)
+      cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
+
+      // 2. 画置信度 (红色文字)
+      std::string score_text = cv::format("%.2f", face.score);
+      cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
+                  cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
+    }
+
+    cap->_frame_queue.push(frame.clone());
+  } else {
     spdlog::warn("Fake Face on Cam {}", cap->_camera.id);
   }
-
-  for (const auto &face : faces) {
-    // 1. 画框 (绿色)
-    cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
-
-    // 2. 画置信度 (红色文字)
-    std::string score_text = cv::format("%.2f", face.score);
-    cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
-                cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
-  }
-  cap->_frame_queue.push(frame.clone());
 }
 
 void ModelRunner::draw_on(

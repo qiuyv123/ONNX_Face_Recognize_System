@@ -108,6 +108,89 @@ TEST(VideoTest, SCRFD_Video_test) {
   cv::destroyAllWindows();
 }
 
+TEST(ThreadTest, inference) {
+  // 1. 初始化相机和捕获线程
+  Camera test_camera(1, "philips", "local", "left_below", true);
+  std::vector<std::unique_ptr<ThreadCapture>> thread_list;
+  thread_list.emplace_back(std::make_unique<ThreadCapture>(test_camera));
+
+  ThreadCapture *raw_ptr = thread_list[0].get();
+  thread_list[0]->start();
+
+  // 用于展示结果的队列
+  QueueWithLock<cv::Mat> display_queue(20);
+
+  // 安全退出标志
+  std::atomic<bool> stop_flag{false};
+
+  // 2. 定义推理逻辑 (增加循环和退出机制)
+  auto infer = [&](ThreadCapture *cap) {
+    while (!stop_flag) {
+      cv::Mat frame;
+
+      // 【修复】修正帧获取逻辑：只尝试取一次，取不到就等待
+      if (!cap->_frame_queue.try_pop(frame) || frame.empty()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        continue;
+      }
+
+      spdlog::info("Success get frame from Camera {}", cap->_camera.name);
+      spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
+
+      // 执行推理
+      std::vector<SCRFD::FaceInfo> faces = ModelRunner::SCRFD_get_face(frame);
+      bool is_real_person = ModelRunner::liveness_detect(frame, 0.5);
+
+      if (!is_real_person) {
+        spdlog::warn("Fake Face on Cam {}", cap->_camera.id);
+      }
+
+      // 绘制结果
+      for (const auto &face : faces) {
+        cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
+        std::string score_text = cv::format("%.2f", face.score);
+        cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
+                    cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
+      }
+
+      // 将处理后的帧推送到显示队列
+      display_queue.push(frame.clone());
+    }
+    spdlog::info("Inference thread exited.");
+  };
+
+  // 3. 启动推理线程
+  // 【修复】正确传递 lambda 和参数
+  std::thread infer_thread(infer, raw_ptr);
+
+  // 4. 主循环 (显示)
+  cv::Mat output;
+  bool window_created = false;
+
+  while (true) {
+    if (display_queue.try_pop(output)) {
+      if (!window_created) {
+        cv::namedWindow("Test Window", cv::WINDOW_AUTOSIZE);
+        window_created = true;
+      }
+      cv::imshow("Test Window", output);
+    }
+
+    // ESC 退出
+    if (cv::waitKey(1) == 27) {
+      stop_flag = true; // 通知推理线程退出
+      break;
+    }
+  }
+
+  // 5. 清理资源
+  if (infer_thread.joinable()) {
+    infer_thread.join();
+  }
+  thread_list[0]->stop(); // 假设 ThreadCapture 有 stop 方法
+  cv::destroyAllWindows();
+}
+
 TEST(ThreadTest, VIdeostream) {
   Camera test_camera(1, "philips", "local", "left_below", true);
   std::vector<std::unique_ptr<ThreadCapture>> thread_list;
@@ -166,7 +249,7 @@ TEST(ThreadTest, Run_Inference) {
   cv::Mat output;
   bool window_created = false;
   while (1) {
-    if (thread_list[0]->_frame_queue.try_pop(output)) {
+    if (thread_list[0]->_display_queue.try_pop(output)) {
       // 只有在成功获取到帧时才显示
       if (!window_created) {
         cv::namedWindow("Test Window", cv::WINDOW_AUTOSIZE);
@@ -183,6 +266,7 @@ TEST(ThreadTest, Run_Inference) {
   }
   thread_list[0]->stop();
   thread_list.clear();
+  cv::destroyAllWindows();
 }
 
 TEST(Thread, S_video_read) {

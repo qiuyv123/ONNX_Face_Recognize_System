@@ -82,7 +82,8 @@ private:
 class ThreadCapture {
 public:
   ThreadCapture(Camera &cam, size_t size = 10)
-      : _camera(cam), _frame_queue(size) {
+      : _camera(cam), _frame_queue(size), _display_queue(size),
+        _feature_queue(3) {
     start();
   }
 
@@ -140,7 +141,10 @@ public:
 
   std::thread _thread; // 管理线程生命周期
   std::atomic<bool> _running = false;
+
+  QueueWithLock<std::vector<float>> _feature_queue;
   QueueWithLock<cv::Mat> _frame_queue;
+  QueueWithLock<cv::Mat> _display_queue;
 };
 
 class VideoStreamCreater {

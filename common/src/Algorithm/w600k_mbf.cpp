@@ -28,6 +28,35 @@ ExtractFeature::Postprocess(std::vector<Ort::Value> &output_tensors) {
   return facevector;
 }
 
+std::vector<float>
+ExtractFeature::Feature_vector(std::vector<Ort::Value> &output_tensors) {
+  const float *feature_ptr = output_tensors[0].GetTensorMutableData<float>();
+
+  const int feature_dim = 512;
+  feature_vector.assign(feature_ptr, feature_ptr + feature_dim);
+
+  auto normalize = [&](std::vector<float> &feature) {
+    float sum = 0;
+    // 1. 计算平方和
+    for (float val : feature) {
+      sum += val * val;
+    }
+    // 2. 计算模长 (L2范数)
+    float norm = std::sqrt(sum);
+
+    // 3. 除以模长 (防止除以0)
+    if (norm > 1e-6) {
+      for (float &val : feature) {
+        val /= norm;
+      }
+    }
+  };
+
+  normalize(feature_vector);
+
+  return feature_vector;
+}
+
 cv::Mat ExtractFeature::AlignFace(const cv::Mat &src_img,
                                   const std::vector<cv::Point2f> &landmarks,
                                   float target_points[5][2]) {

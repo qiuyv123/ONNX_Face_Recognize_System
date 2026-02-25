@@ -150,6 +150,8 @@ public:
   }
 
   FaceVector Postprocess(std::vector<Ort::Value> &output_tensors);
+  std::vector<float> Feature_vector(std::vector<Ort::Value> &output_tensors);
+
   cv::Mat AlignFace(const cv::Mat &src_img,
                     const std::vector<cv::Point2f> &landmarks,
                     float target_points[5][2]);
@@ -163,6 +165,7 @@ public:
   cv::Mat aligned_face;
   std::vector<cv::Point2f> landmarks_point;
   std::vector<cv::Point2f> standard_point;
+  std::vector<float> feature_vector;
   FaceVector facevector;
 };
 
@@ -173,6 +176,9 @@ public:
   get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face);
 
   static bool liveness_detect(cv::Mat &frame, float Expectedscore = 0.6);
+
+  static std::vector<float> w600k_get_feature(cv::Mat frame,
+                                              SCRFD::FaceInfo face);
 
   static FaceVector ExtractUserFeature(cv::Mat frame, int id, std::string name,
                                        SCRFD::FaceInfo face);
