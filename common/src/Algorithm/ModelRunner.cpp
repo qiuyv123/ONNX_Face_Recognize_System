@@ -13,13 +13,9 @@ std::vector<SCRFD::FaceInfo> ModelRunner::SCRFD_get_face(cv::Mat &frame) {
     spdlog::error("模型文件不存在: {}", model_path);
   }
 
-  SCRFD scrfd("scrfd", model_path);
-
-  spdlog::info("SCRFD : The frame size {} x {}", frame.cols, frame.rows);
+  static SCRFD scrfd("scrfd", model_path);
 
   std::vector<Ort::Value> output_tensors = scrfd.RunInference(frame, 640, 640);
-
-  spdlog::info("Get output_tensors from frame.");
 
   std::vector<SCRFD::FaceInfo> persons =
       scrfd.PostProcess(output_tensors, 0.5f, 0.4f);
@@ -36,11 +32,12 @@ bool ModelRunner::liveness_detect(cv::Mat &frame, float Expectedscore) {
                            "2.7_80x80_MiniFASNetV2_int8.onnx";
 
   spdlog::info("MiniFast : The frame size {} x {}", frame.cols, frame.rows);
-  MiniFASNetV2 minifast("liveness_det", model_path);
+  static MiniFASNetV2 minifast("liveness_det", model_path);
 
   std::vector<Ort::Value> output_tensor = minifast.RunInference(frame);
 
-  MiniFASNetV2::Liveness_result result = minifast.Postprocess(output_tensor);
+  static MiniFASNetV2::Liveness_result result =
+      minifast.Postprocess(output_tensor);
 
   spdlog::info("the score is {}", result.score);
 
@@ -93,7 +90,7 @@ bool ModelRunner::reco_result(cv::Mat &frame, cv::Mat current_frame) {
     spdlog::error("模型文件不存在: {}", model_path);
   }
 
-  ExtractFeature w600k("w600k", model_path);
+  static ExtractFeature w600k("w600k", model_path);
 
   float src_points[5][2] = {
       {38.2946f, 51.6963f}, // 左眼
@@ -173,7 +170,7 @@ void ModelRunner::StartInference(ThreadCapture *cap) {
     cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
                 cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
   }
-  cap->_frame_queue.push(frame);
+  cap->_frame_queue.push(frame.clone());
 }
 
 void ModelRunner::draw_on(

@@ -41,8 +41,11 @@ protected:
       custom_config(session_options);
     }
 
-    get_input_Introspection();
-    get_output_Introspection();
+    if (!modelinfo_has_showed) {
+      get_input_Introspection();
+      get_output_Introspection();
+      modelinfo_has_showed = true;
+    }
 
     spdlog::info("The {} model is init successful!", _model_name);
   }
@@ -137,7 +140,7 @@ protected:
 
 private:
   std::string _model_name;
-
+  bool modelinfo_has_showed = false;
   static Ort::Env &GetEnv() {
     static Ort::Env env(static_cast<OrtLoggingLevel>(ORT_LOGGING_LEVEL_ERROR),
                         "Global_Engine");
