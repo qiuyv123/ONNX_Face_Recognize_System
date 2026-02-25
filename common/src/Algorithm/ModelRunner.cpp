@@ -15,7 +15,11 @@ std::vector<SCRFD::FaceInfo> ModelRunner::SCRFD_get_face(cv::Mat &frame) {
 
   SCRFD scrfd("scrfd", model_path);
 
+  spdlog::info("SCRFD : The frame size {} x {}", frame.cols, frame.rows);
+
   std::vector<Ort::Value> output_tensors = scrfd.RunInference(frame, 640, 640);
+
+  spdlog::info("Get output_tensors from frame.");
 
   std::vector<SCRFD::FaceInfo> persons =
       scrfd.PostProcess(output_tensors, 0.5f, 0.4f);
@@ -28,9 +32,10 @@ std::vector<SCRFD::FaceInfo> ModelRunner::SCRFD_get_face(cv::Mat &frame) {
 
 bool ModelRunner::liveness_detect(cv::Mat &frame, float Expectedscore) {
 
-  std::string model_path =
-      "D:/A_Qtprogram/Face_reco/models/2.7_80x80_MiniFASNetV2.onnx";
+  std::string model_path = "D:/A_Qtprogram/Face_reco/models/Quantization/"
+                           "2.7_80x80_MiniFASNetV2_int8.onnx";
 
+  spdlog::info("MiniFast : The frame size {} x {}", frame.cols, frame.rows);
   MiniFASNetV2 minifast("liveness_det", model_path);
 
   std::vector<Ort::Value> output_tensor = minifast.RunInference(frame);
@@ -133,14 +138,30 @@ bool ModelRunner::reco_result(cv::Mat &frame, cv::Mat current_frame) {
   return w600k.CheckEqual(score, w600k.target_score);
 };
 
-void ModelRunner::StartInference(cv::Mat frame,
-                                 std::unique_ptr<ThreadCapture> videothread) {
+void ModelRunner::StartInference(ThreadCapture *cap) {
+  cv::Mat frame;
+  cap->_frame_queue.try_pop(frame);
+  if (frame.empty()) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    spdlog::warn("ModelRunner: The frame is empty!");
+    return;
+  }
+  bool is_get_frame = cap->_frame_queue.try_pop(frame);
+
+  if (is_get_frame) {
+    spdlog::info("Success get frame from Camera {}", cap->_camera.name);
+  } else {
+    spdlog::info("Failed to get frame from Camera {}", cap->_camera.name);
+  }
+
+  spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
+
   std::vector<SCRFD::FaceInfo> faces = SCRFD_get_face(frame);
 
-  bool is_real_person = liveness_detect(frame);
+  bool is_real_person = liveness_detect(frame, 0.5);
 
   if (!is_real_person) {
-    spdlog::warn("Fake Face on Cam {}", videothread->_camera.id);
+    spdlog::warn("Fake Face on Cam {}", cap->_camera.id);
   }
 
   for (const auto &face : faces) {
@@ -152,6 +173,7 @@ void ModelRunner::StartInference(cv::Mat frame,
     cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
                 cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
   }
+  cap->_frame_queue.push(frame);
 }
 
 void ModelRunner::draw_on(

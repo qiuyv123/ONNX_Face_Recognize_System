@@ -52,6 +52,7 @@ protected:
     std::filesystem::path path(model_path);
 
     if (!std::filesystem::exists(path)) {
+      spdlog::error("Model path does not exist: {}", model_path);
       throw std::runtime_error("Model path does not exist: " + model_path);
     }
 
@@ -96,13 +97,18 @@ protected:
     // true: 是否交换 R 和 B 通道 (OpenCV 是 BGR，模型通常要 RGB)
     // false: 是否进行剪裁
     try {
-      cv::dnn::blobFromImage(
-          frame, _cvt_frame, 1.0 / 255.0,
-          cv::Size(_target_w, _target_h), // 使用修正后的 size
-          cv::Scalar(0, 0, 0),
-          true, // SwapRB: BGR -> RGB
-          false // Crop
-      );
+
+      if (frame.empty()) {
+        spdlog::warn("Received an empty frame, skipping inference."); // 或者
+        return 0;
+      } else {
+        cv::dnn::blobFromImage(
+            frame, _cvt_frame, 1.0 / 255.0,
+            cv::Size(_target_w, _target_h), // 使用修正后的 size
+            cv::Scalar(0, 0, 0),
+            true,   // SwapRB: BGR -> RGB
+            false); // Crop
+      }
     } catch (const cv::Exception &e) {
       // 如果这里还错，e.what() 会告诉你到底是尺寸问题还是类型问题
       spdlog::error("OpenCV dnn error: {}", e.what());
@@ -133,7 +139,7 @@ private:
   std::string _model_name;
 
   static Ort::Env &GetEnv() {
-    static Ort::Env env(static_cast<OrtLoggingLevel>(ORT_LOGGING_LEVEL_WARNING),
+    static Ort::Env env(static_cast<OrtLoggingLevel>(ORT_LOGGING_LEVEL_ERROR),
                         "Global_Engine");
     return env;
   }

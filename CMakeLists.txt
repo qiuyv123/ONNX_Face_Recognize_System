@@ -54,7 +54,7 @@ add_library(FaceRecoCore STATIC
 
     "${SRC_DIR}/VideoStream/Cameras.cpp"
     "${SRC_DIR}/VideoStream/VideoStreamCreater.cpp"
-
+    "${SRC_DIR}/Qt/VideoStream.cpp"
     "${SRC_DIR}/Web/FaceUploader.cpp"
 
     "${SRC_DIR}/Database/RecordSQLite.cpp"

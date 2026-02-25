@@ -18,7 +18,7 @@
                     "value": "F:/IDE/QT/6.8.3/msvc2022_64/plugins/platforms"
                 }
             ],
-            "console": "externalTerminal",
+            "console": "internalConsole",
             "visualizerFile": "c:\\Users\\qiuyv\\AppData\\Roaming\\Code\\User\\workspaceStorage\\d5e97d46fbe628d061c359f45507c0b6\\tonka3000.qtvsctools\\qt.natvis.xml"
         },
         {

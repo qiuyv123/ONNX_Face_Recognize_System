@@ -20,13 +20,13 @@ struct rerference_points {
   };
 };
 
-extern rerference_points refer_points;
-
 struct InferenceResult {
   int id;
   cv::Mat image;
   bool is_live;
 };
+
+extern rerference_points refer_points;
 
 struct FaceVector {
   FaceVector() {}
@@ -179,8 +179,7 @@ public:
 
   static bool reco_result(cv::Mat &frame, cv::Mat current_frame);
 
-  static void StartInference(cv::Mat frame,
-                             std::unique_ptr<ThreadCapture> videothread);
+  static void StartInference(ThreadCapture *cap);
 
   static void
   draw_on(cv::Mat &image, const std::vector<SCRFD::FaceInfo> &faces,

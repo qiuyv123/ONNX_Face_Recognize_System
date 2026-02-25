@@ -14,10 +14,77 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/videoio.hpp>
 
+template <typename T> class QueueWithLock {
+public:
+  QueueWithLock(size_t size) : _max_size(size) {}
+
+  // 生产者调用：放入数据
+  void push(const T &value) {
+    std::unique_lock<std::mutex> lock(_mutex);
+
+    if (_queue.size() >= _max_size) {
+      spdlog::warn("QueueWithLock: Queue is full, waiting for space...");
+    }
+
+    // 【关键点】：如果队列已满，这里会卡住，直到有消费者腾出空位
+    _not_full.wait(lock, [this]() { return _queue.size() < _max_size; });
+
+    _queue.push(value);
+  }
+
+  // 消费者调用：取出数据 (如果队列空了，返回 false)
+  bool try_pop(T &value) {
+    std::unique_lock<std::mutex> lock(_mutex);
+
+    // 使用 while 循环来处理虚假唤醒
+    while (_queue.empty()) {
+      return false;
+    }
+
+    // 队列现在肯定非空
+    value = std::move(_queue.front());
+    _queue.pop();
+
+    _not_full.notify_one();
+    spdlog::info("Success to get frame form queue!");
+    return true;
+  }
+
+  void pop(T &item) {
+    std::unique_lock<std::mutex> lock(_mutex);
+
+    // 如果队列为空，等待
+    _not_empty.wait(lock, [this]() { return !_queue.empty(); });
+
+    item = _queue.front();
+    _queue.pop();
+    _not_full.notify_one(); // 通知生产者：有空位了
+  }
+
+  // 检查是否为空
+  bool empty() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _queue.empty();
+  }
+
+  bool _is_stopped;
+  friend class ThreadCapture;
+
+private:
+  std::queue<T> _queue;
+  std::mutex _mutex;
+  std::condition_variable _not_full;
+  std::condition_variable _not_empty;
+
+  size_t _max_size;
+};
+
 class ThreadCapture {
 public:
   ThreadCapture(Camera &cam, size_t size = 10)
-      : _camera(cam), _frame_queue(size) {}
+      : _camera(cam), _frame_queue(size) {
+    start();
+  }
 
   ~ThreadCapture() {
     stop(); // 析构时确保线程退出
@@ -31,13 +98,10 @@ public:
       return; // 防止重复启动
 
     _running = true;
-    _frame_queue.is_stopped = false;
+    _frame_queue._is_stopped = false;
 
     // 关键：成员函数作为线程入口，必须传递 this 指针
     _thread = std::thread(&ThreadCapture::renew_frame, this);
-
-    // 可选：设置线程优先级（Linux）
-    // set_high_priority(m_worker_thread.native_handle());
   }
 
   // 优雅停止线程
@@ -46,8 +110,8 @@ public:
       return;
 
     _running = false;
-    _frame_queue.is_stopped = true;
-    _frame_queue.cdn_var.notify_all(); // 唤醒可能阻塞在 wait() 的线程
+    _frame_queue._is_stopped = true;
+    _frame_queue._not_full.notify_all(); // 唤醒可能阻塞在 wait() 的线程
 
     // 注意：不要在这里 join()，避免死锁，交给析构函数或外部控制
   }
@@ -60,8 +124,10 @@ public:
   void renew_frame();
 
   bool fetch_latest_frame(cv::Mat &output_frame) {
-    return _frame_queue.pop(output_frame);
+    spdlog::info("Start fetch_latest_frame");
+    return _frame_queue.try_pop(output_frame);
   }
+
   cv::Mat _frame;
 
   Camera &_camera;
@@ -72,50 +138,9 @@ public:
 
   bool stream_status = false;
 
-  // 任务队列
-  struct Latest_Frame_queue {
-    std::queue<cv::Mat> q;
-    std::mutex m;
-    std::condition_variable cdn_var;
-    size_t max_size;
-    bool is_stopped = false;
-
-    Latest_Frame_queue(size_t size) : max_size(size) {}
-
-    void push(const cv::Mat &frame) {
-      std::lock_guard<std::mutex> lock(m);
-
-      if (is_stopped)
-        return;
-
-      if (q.size() >= max_size) {
-        q.pop();
-        spdlog::info("The task queue is full,the old frame drop");
-      }
-
-      q.push(frame);
-
-      cdn_var.notify_one();
-    }
-
-    bool pop(cv::Mat &frame) {
-
-      std::unique_lock<std::mutex> lock(m);
-      cdn_var.wait(lock, [this]() { return !q.empty() || is_stopped; });
-
-      if (is_stopped && q.empty()) {
-        return false; // 收到停止信号且没数据了，返回失败
-      }
-
-      frame = q.front();
-      q.pop();
-      return true;
-    }
-  };
-
   std::thread _thread; // 管理线程生命周期
   std::atomic<bool> _running = false;
-  Latest_Frame_queue _frame_queue;
+  QueueWithLock<cv::Mat> _frame_queue;
 };
 
 class VideoStreamCreater {
@@ -126,46 +151,18 @@ public:
 
 class Thread_pool {
 public:
-  Thread_pool(std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
-              size_t queue_max_size) {}
+  Thread_pool(std::vector<std::unique_ptr<ThreadCapture>> &thread_list) {}
+  ~Thread_pool() {
+    if (m_pool) {
+      m_pool->stop();
+      m_pool->join(); // 确保所有任务完成
+    }
+  }
 
   void creat_pool(std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
                   std::function<void(ThreadCapture *)> logic_func);
 
 private:
   std::unique_ptr<boost::asio::thread_pool> m_pool;
-  std::atomic<bool> keep_running{true};
-};
-
-template <typename T> class QueueWithLock {
-public:
-  QueueWithLock() {}
-
-  // 生产者调用：放入数据
-  void push(const T &value) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    m_queue.push(value);
-  }
-
-  // 消费者调用：取出数据 (如果队列空了，返回 false)
-  bool try_pop(T &value) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    if (m_queue.empty()) {
-      return false;
-    }
-    value = std::move(m_queue.front());
-    m_queue.pop();
-    return true;
-  }
-
-  // 检查是否为空
-  bool empty() {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    return m_queue.empty();
-  }
-
-private:
-  std::queue<T> m_queue;
-  std::mutex m_mutex;
-  std::condition_variable m_cond;
+  std::atomic<bool> keep_running{false};
 };

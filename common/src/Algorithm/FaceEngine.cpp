@@ -116,14 +116,13 @@ std::vector<Ort::Value> onnx_engine_base::RunInference(const cv::Mat &frame,
         session->Run(Ort::RunOptions{nullptr}, input_names_char.data(),
                      &input_tensor, input_names_char.size(),
                      output_names_char.data(), output_names_char.size());
-    spdlog::info(" RunInference Done !");
 
     assert(output_tensors.size() == output_names.size() &&
            output_tensors[0].IsTensor());
+    spdlog::info("FaceEngine: RunInference Done !");
 
   } catch (const Ort::Exception &exception) {
-    std::cout << "ERROR running model inference: " << exception.what()
-              << std::endl;
+    spdlog::error("ERROR running model inference: {}", exception.what());
     exit(-1);
   }
   return output_tensors;

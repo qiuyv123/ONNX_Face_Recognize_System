@@ -31,9 +31,10 @@ void ThreadCapture::renew_frame() {
       // 读取失败，短暂休眠避免 CPU 空转
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
       continue;
+    } else {
+      spdlog::info("The frame size {} x {}", _frame.cols, _frame.rows);
+      this->_frame_queue.push(_frame);
     }
-
-    _frame_queue.push(_frame);
   }
 
   spdlog::info("Camera {} capture thread stopped", _camera.id);
@@ -70,7 +71,10 @@ void Thread_pool::creat_pool(
   for (auto &thread : thread_list) {
     ThreadCapture *raw_ptr = thread.get();
 
-    boost::asio::post(
-        *m_pool, [&, raw_ptr, inference_func]() { inference_func(raw_ptr); });
+    boost::asio::post(*m_pool, [&, inference_func]() {
+      while (1) {
+        inference_func(raw_ptr);
+      }
+    });
   }
 }
