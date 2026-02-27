@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Camera.h"
+#include "Inference.h"
 
 #include "spdlog/spdlog.h"
 #include <boost/asio.hpp>
@@ -83,7 +84,7 @@ class ThreadCapture {
 public:
   ThreadCapture(Camera &cam, size_t size = 10)
       : _camera(cam), _frame_queue(size), _display_queue(size),
-        _feature_queue(3) {
+        _faceinfo_queue(5), _feature_queue(3) {
     start();
   }
 
@@ -143,6 +144,7 @@ public:
   std::atomic<bool> _running = false;
 
   QueueWithLock<std::vector<float>> _feature_queue;
+  QueueWithLock<Info_from_SCRFD> _faceinfo_queue;
   QueueWithLock<cv::Mat> _frame_queue;
   QueueWithLock<cv::Mat> _display_queue;
 };
@@ -165,6 +167,10 @@ public:
 
   void creat_pool(std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
                   std::function<void(ThreadCapture *)> logic_func);
+
+  void creat_pool(std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
+                  std::function<void(ThreadCapture *)> frame_func,
+                  std::function<void(ThreadCapture *)> extract_func);
 
 private:
   std::unique_ptr<boost::asio::thread_pool> m_pool;

@@ -238,20 +238,35 @@ TEST(ThreadTest, Run_Inference) {
 
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
-  std::function<void(ThreadCapture *)> inference = [](ThreadCapture *ptr) {
+  std::function<void(ThreadCapture *)> frameinference = [](ThreadCapture *ptr) {
     while (ptr->_running) {
 
       if (!ptr->_running)
         break;
 
-      ModelRunner::StartInference(ptr);
+      ModelRunner::FrameInference(ptr);
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
+
     spdlog::info("Inference thread loop exited.");
   };
 
+  std::function<void(ThreadCapture *)> featureinference =
+      [](ThreadCapture *ptr) {
+        while (ptr->_running) {
+
+          if (!ptr->_running)
+            break;
+
+          ModelRunner::FeatureInference(ptr);
+          std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+
+        spdlog::info("Inference thread loop exited.");
+      };
+
   Thread_pool pool(thread_list);
-  pool.creat_pool(thread_list, inference);
+  pool.creat_pool(thread_list, frameinference, featureinference);
 
   cv::Mat output;
   bool window_created = false;

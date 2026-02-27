@@ -1,4 +1,5 @@
 #include "Inference.h"
+#include "VideoStreamCreater.h"
 
 #include <opencv2/opencv.hpp>
 #include <vector>
@@ -82,7 +83,7 @@ ModelRunner::get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face) {
 std::vector<float> ModelRunner::w600k_get_feature(cv::Mat frame,
                                                   SCRFD::FaceInfo face) {
 
-  cv::Mat aligned_face = _w600k->AlignFace(frame, face.landmarks,
+  cv::Mat aligned_face = _w600k->AlignFace(frame(face.rect), face.landmarks,
                                            refer_points.align_reference_point);
 
   std::vector<Ort::Value> output_tensor = _w600k->RunInference(aligned_face);
@@ -95,17 +96,13 @@ std::vector<float> ModelRunner::w600k_get_feature(cv::Mat frame,
 FaceVector ModelRunner::ExtractUserFeature(cv::Mat frame, int id,
                                            std::string name,
                                            SCRFD::FaceInfo face) {
-  std::string model_path =
-      "D:/A_Qtprogram/Face_reco/models/Quantization/w600k_mbf_int8.onnx";
 
-  ExtractFeature w600k("feature", model_path);
+  cv::Mat aligned_face = _w600k->AlignFace(frame, face.landmarks,
+                                           refer_points.align_reference_point);
 
-  cv::Mat aligned_face = w600k.AlignFace(frame, face.landmarks,
-                                         refer_points.align_reference_point);
+  std::vector<Ort::Value> output_tensor = _w600k->RunInference(aligned_face);
 
-  std::vector<Ort::Value> output_tensor = w600k.RunInference(aligned_face);
-
-  FaceVector Userfeature = w600k.Postprocess(output_tensor);
+  FaceVector Userfeature = _w600k->Postprocess(output_tensor);
 
   Userfeature.SetAttribute(id, name);
 
@@ -187,6 +184,62 @@ void ModelRunner::StartInference(ThreadCapture *cap) {
     cap->_display_queue.push(frame.clone());
   } else {
     spdlog::warn("Fake Face on Cam {}", cap->_camera.id);
+  }
+}
+
+void ModelRunner::FrameInference(ThreadCapture *cap) {
+  cv::Mat frame;
+
+  // 只取一次
+  if (!cap->_frame_queue.try_pop(frame) || frame.empty()) {
+    // 队列空或者帧无效，稍微睡一下避免死循环打爆 CPU
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    return;
+  }
+
+  spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
+
+  std::vector<SCRFD::FaceInfo> faces = SCRFD_get_face(frame);
+
+  bool is_real_person = liveness_detect(frame, 0.5);
+
+  if (is_real_person) {
+    for (const auto &face : faces) {
+      Info_from_SCRFD info;
+      info.faceinfo = face;
+
+      cv::Mat roi = frame(face.rect).clone();
+      info.frame = std::move(roi);
+
+      cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
+
+      // 2. 画置信度 (红色文字)
+      std::string score_text = cv::format("%.2f", face.score);
+      cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
+                  cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
+
+      cap->_faceinfo_queue.push(std::move(info));
+    }
+
+    cap->_display_queue.push(frame.clone());
+  } else {
+    spdlog::warn("Fake Face on Cam {}", cap->_camera.id);
+  }
+}
+
+void ModelRunner::FeatureInference(ThreadCapture *cap) {
+  Info_from_SCRFD info;
+  if (cap->_faceinfo_queue.try_pop(info)) {
+    // ✅ 安全：task.face_roi 和 task.info 绝对匹配
+    auto feature = w600k_get_feature(info.frame, info.faceinfo);
+
+    // 发送最终结果
+    cap->_feature_queue.push(std::move(feature));
+
+    spdlog::info("Success get feature from Camera {}!", cap->_camera.name);
+    // task 析构时自动释放 face_roi 内存
+  } else {
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
 }
 

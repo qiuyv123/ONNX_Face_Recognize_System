@@ -2,13 +2,13 @@
 
 #include "FaceEngine.h"
 
-#include "VideoStreamCreater.h"
-
 #include <filesystem>
 #include <nlohmann/json.hpp>
 #include <opencv2/core.hpp>
 #include <opencv2/dnn.hpp>
 #include <opencv2/opencv.hpp>
+
+class ThreadCapture;
 
 struct rerference_points {
   float align_reference_point[5][2] = {
@@ -170,6 +170,11 @@ public:
   FaceVector facevector;
 };
 
+struct Info_from_SCRFD {
+  cv::Mat frame;
+  SCRFD::FaceInfo faceinfo;
+};
+
 class ModelRunner {
 private:
   static std::unique_ptr<SCRFD> _scrfd;
@@ -198,6 +203,10 @@ public:
   static bool reco_result(cv::Mat &frame, cv::Mat current_frame);
 
   static void StartInference(ThreadCapture *cap);
+
+  static void FrameInference(ThreadCapture *cap);
+
+  static void FeatureInference(ThreadCapture *cap);
 
   static void
   draw_on(cv::Mat &image, const std::vector<SCRFD::FaceInfo> &faces,

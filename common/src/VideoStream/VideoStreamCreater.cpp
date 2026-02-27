@@ -75,5 +75,33 @@ void Thread_pool::creat_pool(
       inference_func(raw_ptr);
       spdlog::info("Inference Thread running in thread pool!");
     });
+
+    boost::asio::post(*m_pool, [&, inference_func]() {
+      inference_func(raw_ptr);
+      spdlog::info("Inference Thread running in thread pool!");
+    });
+  }
+}
+
+void Thread_pool::creat_pool(
+    std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
+    std::function<void(ThreadCapture *)> frame_func,
+    std::function<void(ThreadCapture *)> extract_func) {
+  m_pool = std::make_unique<boost::asio::thread_pool>(thread_list.size() + 1);
+
+  for (auto &thread : thread_list) {
+    ThreadCapture *raw_ptr = thread.get();
+
+    boost::asio::post(*m_pool, [&, frame_func]() {
+      frame_func(raw_ptr);
+      spdlog::info("Inference Thread running in thread pool!");
+    });
+
+    for (int i = 0; i < 2; i++) {
+      boost::asio::post(*m_pool, [&, extract_func]() {
+        extract_func(raw_ptr);
+        spdlog::info("extract feature Thread running in thread pool!");
+      });
+    }
   }
 }
