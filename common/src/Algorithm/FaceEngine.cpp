@@ -91,7 +91,7 @@ void onnx_engine_base::get_output_Introspection() {
 std::vector<Ort::Value> onnx_engine_base::RunInference(const cv::Mat &frame,
                                                        int64_t height,
                                                        int64_t width) {
-  input_tensor = Preprocess(frame, height, width);
+  Ort::Value input_tensor = Preprocess(frame, height, width);
   std::vector<const char *> input_names_char(input_names.size(), nullptr);
 
   std::transform(std::begin(input_names), std::end(input_names),

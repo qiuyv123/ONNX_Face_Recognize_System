@@ -32,6 +32,12 @@ public:
                                        int64_t width = 0);
 
 protected:
+  static Ort::Env &GetEnv() {
+    static Ort::Env env(static_cast<OrtLoggingLevel>(ORT_LOGGING_LEVEL_ERROR),
+                        "Global_Engine");
+    return env;
+  }
+
   void init_model(
       const std::string &model_path, int num_threads = 2,
       std::function<void(Ort::SessionOptions &)> custom_config = nullptr) {
@@ -59,10 +65,18 @@ protected:
       throw std::runtime_error("Model path does not exist: " + model_path);
     }
 
+    session_options.SetIntraOpNumThreads(4);
     std::basic_string<ORTCHAR_T> model_file = path.native();
 
-    session = std::make_unique<Ort::Session>(GetEnv(), model_file.c_str(),
-                                             session_options);
+    try {
+      spdlog::info("Attempting to create session on CPU..."); // 加个日志
+      session = std::make_unique<Ort::Session>(GetEnv(), model_file.c_str(),
+                                               session_options);
+      spdlog::info("Session created successfully."); // 加个日志
+    } catch (const Ort::Exception &e) {
+      spdlog::error("ONNX Runtime Exception: {}", e.what());
+      throw;
+    }
   }
 
   // 预处理
@@ -102,8 +116,9 @@ protected:
     try {
 
       if (frame.empty()) {
-        spdlog::warn("Received an empty frame, skipping inference."); // 或者
-        return 0;
+        spdlog::warn("Received an empty frame, skipping inference.");
+        Ort::Value null_tensor(nullptr);
+        return null_tensor; // 或者
       } else {
         cv::dnn::blobFromImage(
             frame, _cvt_frame, 1.0 / 255.0,
@@ -130,9 +145,9 @@ protected:
 
   cv::Mat _cvt_frame;
 
-  Ort::Value input_tensor;
-  std::unique_ptr<Ort::Session> session;
   Ort::SessionOptions session_options;
+  std::unique_ptr<Ort::Session> session;
+
   int64_t _target_h;
   int64_t _target_w;
   int64_t _origin_h;
@@ -141,9 +156,4 @@ protected:
 private:
   std::string _model_name;
   bool modelinfo_has_showed = false;
-  static Ort::Env &GetEnv() {
-    static Ort::Env env(static_cast<OrtLoggingLevel>(ORT_LOGGING_LEVEL_ERROR),
-                        "Global_Engine");
-    return env;
-  }
 };

@@ -80,6 +80,7 @@ public:
   };
 
   SCRFD(std::string name, std::string path) : onnx_engine_base(name) {
+
     onnx_engine_base::load_session(name, path);
 
     if (session == nullptr) {
@@ -170,7 +171,18 @@ public:
 };
 
 class ModelRunner {
+private:
+  static std::unique_ptr<SCRFD> _scrfd;
+  static std::unique_ptr<MiniFASNetV2> _minifast;
+  // 如果有其他模型（如 w600k），也建议加在这里
+  static std::unique_ptr<ExtractFeature> _w600k;
+
+  static bool _initialized; // 初始化标志
+
 public:
+  static void Init();
+
+  ~ModelRunner() { spdlog::info("ModelRunner is being destroyed!"); }
   static std::vector<SCRFD::FaceInfo> SCRFD_get_face(cv::Mat &frame);
   static std::vector<std::vector<cv::Point2f>>
   get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face);

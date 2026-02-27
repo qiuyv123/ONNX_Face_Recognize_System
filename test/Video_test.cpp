@@ -109,6 +109,8 @@ TEST(VideoTest, SCRFD_Video_test) {
 }
 
 TEST(ThreadTest, inference) {
+  ModelRunner::Init();
+
   // 1. 初始化相机和捕获线程
   Camera test_camera(1, "philips", "local", "left_below", true);
   std::vector<std::unique_ptr<ThreadCapture>> thread_list;
@@ -226,21 +228,26 @@ TEST(ThreadTest, VIdeostream) {
 }
 
 TEST(ThreadTest, Run_Inference) {
+  ModelRunner::Init();
 
   Camera test_camera(1, "philips", "local", "left_below", true);
   std::vector<std::unique_ptr<ThreadCapture>> thread_list;
   thread_list.emplace_back(std::make_unique<ThreadCapture>(test_camera));
 
   ThreadCapture *raw_ptr = thread_list[0].get();
-  thread_list[0]->start();
 
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
   std::function<void(ThreadCapture *)> inference = [](ThreadCapture *ptr) {
-    while (1) {
-      spdlog::info("Start Inference");
+    while (ptr->_running) {
+
+      if (!ptr->_running)
+        break;
+
       ModelRunner::StartInference(ptr);
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
+    spdlog::info("Inference thread loop exited.");
   };
 
   Thread_pool pool(thread_list);

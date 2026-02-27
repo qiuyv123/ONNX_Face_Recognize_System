@@ -4,40 +4,57 @@
 #include <vector>
 rerference_points refer_points;
 
+std::unique_ptr<SCRFD> ModelRunner::_scrfd = nullptr;
+std::unique_ptr<MiniFASNetV2> ModelRunner::_minifast = nullptr;
+std::unique_ptr<ExtractFeature> ModelRunner::_w600k = nullptr;
+bool ModelRunner::_initialized = false;
+
+void ModelRunner::Init() {
+  if (_initialized)
+    return; // 防止重复初始化
+
+  spdlog::info("Initializing models...");
+
+  std::string scrfd_path =
+      "D:/A_Qtprogram/Face_reco/models/Quantization/det_500m_int8.onnx";
+  std::string liveness_path = "D:/A_Qtprogram/Face_reco/models/Quantization/"
+                              "2.7_80x80_MiniFASNetV2_int8.onnx";
+
+  std::string w600k_path = "D:/A_Qtprogram/Face_reco/models/Quantization/"
+                           "w600k_mbf_int8.onnx";
+
+  try {
+    // 在主线程中安全初始化
+    _scrfd = std::make_unique<SCRFD>("scrfd", scrfd_path);
+    _minifast = std::make_unique<MiniFASNetV2>("liveness_det", liveness_path);
+    _w600k = std::make_unique<ExtractFeature>("w600k", w600k_path);
+    _initialized = true;
+
+    spdlog::info("Models initialized successfully.");
+  } catch (const std::exception &e) {
+    spdlog::error("Model init failed: {}", e.what());
+  }
+}
+
 std::vector<SCRFD::FaceInfo> ModelRunner::SCRFD_get_face(cv::Mat &frame) {
 
-  std::string model_path =
-      "D:/A_Qtprogram/Face_reco/models/Quantization/det_500m_int8.onnx";
-
-  if (!(std::filesystem::exists(model_path))) {
-    spdlog::error("模型文件不存在: {}", model_path);
-  }
-
-  static SCRFD scrfd("scrfd", model_path);
-
-  std::vector<Ort::Value> output_tensors = scrfd.RunInference(frame, 640, 640);
+  std::vector<Ort::Value> output_tensors =
+      _scrfd->RunInference(frame, 640, 640);
 
   std::vector<SCRFD::FaceInfo> persons =
-      scrfd.PostProcess(output_tensors, 0.5f, 0.4f);
+      _scrfd->PostProcess(output_tensors, 0.5f, 0.4f);
 
   std::vector<SCRFD::FaceInfo> selected_persons;
 
-  scrfd.perform_nms(persons, selected_persons);
+  _scrfd->perform_nms(persons, selected_persons);
   return selected_persons;
 }
 
 bool ModelRunner::liveness_detect(cv::Mat &frame, float Expectedscore) {
 
-  std::string model_path = "D:/A_Qtprogram/Face_reco/models/Quantization/"
-                           "2.7_80x80_MiniFASNetV2_int8.onnx";
+  std::vector<Ort::Value> output_tensor = _minifast->RunInference(frame);
 
-  spdlog::info("MiniFast : The frame size {} x {}", frame.cols, frame.rows);
-  static MiniFASNetV2 minifast("liveness_det", model_path);
-
-  std::vector<Ort::Value> output_tensor = minifast.RunInference(frame);
-
-  static MiniFASNetV2::Liveness_result result =
-      minifast.Postprocess(output_tensor);
+  MiniFASNetV2::Liveness_result result = _minifast->Postprocess(output_tensor);
 
   spdlog::info("the score is {}", result.score);
 
@@ -64,17 +81,13 @@ ModelRunner::get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face) {
 
 std::vector<float> ModelRunner::w600k_get_feature(cv::Mat frame,
                                                   SCRFD::FaceInfo face) {
-  std::string model_path =
-      "D:/A_Qtprogram/Face_reco/models/Quantization/w600k_mbf_int8.onnx";
 
-  ExtractFeature w600k("feature", model_path);
+  cv::Mat aligned_face = _w600k->AlignFace(frame, face.landmarks,
+                                           refer_points.align_reference_point);
 
-  cv::Mat aligned_face = w600k.AlignFace(frame, face.landmarks,
-                                         refer_points.align_reference_point);
+  std::vector<Ort::Value> output_tensor = _w600k->RunInference(aligned_face);
 
-  std::vector<Ort::Value> output_tensor = w600k.RunInference(aligned_face);
-
-  std::vector<float> features = w600k.Feature_vector(output_tensor);
+  std::vector<float> features = _w600k->Feature_vector(output_tensor);
 
   return features;
 }
@@ -100,14 +113,6 @@ FaceVector ModelRunner::ExtractUserFeature(cv::Mat frame, int id,
 }
 
 bool ModelRunner::reco_result(cv::Mat &frame, cv::Mat current_frame) {
-  std::string model_path =
-      "D:/A_Qtprogram/Face_reco/models/Quantization/w600k_mbf_int8.onnx";
-
-  if (!(std::filesystem::exists(model_path))) {
-    spdlog::error("模型文件不存在: {}", model_path);
-  }
-
-  static ExtractFeature w600k("w600k", model_path);
 
   float src_points[5][2] = {
       {38.2946f, 51.6963f}, // 左眼
@@ -128,44 +133,38 @@ bool ModelRunner::reco_result(cv::Mat &frame, cv::Mat current_frame) {
   SCRFD::FaceInfo current_face =
       ModelRunner::SCRFD_get_face(current_frame)[0]; // 获取人脸
 
-  cv::Mat aligned_face_1 = w600k.AlignFace(frame, face.landmarks, src_points);
+  cv::Mat aligned_face_1 = _w600k->AlignFace(frame, face.landmarks, src_points);
   cv::Mat aligned_face_2 =
-      w600k.AlignFace(current_frame, current_face.landmarks,
-                      src_points); // 进行放射变换
+      _w600k->AlignFace(current_frame, current_face.landmarks,
+                        src_points); // 进行放射变换
 
   std::vector<Ort::Value> output_regist_tensor =
-      w600k.RunInference(aligned_face_1);
+      _w600k->RunInference(aligned_face_1);
 
   std::vector<Ort::Value> output_current_tensor =
-      w600k.RunInference(aligned_face_2);
+      _w600k->RunInference(aligned_face_2);
 
   FaceVector target_vector;
   FaceVector current_vector;
-  target_vector = w600k.Postprocess(output_regist_tensor);
-  current_vector = w600k.Postprocess(output_current_tensor);
+  target_vector = _w600k->Postprocess(output_regist_tensor);
+  current_vector = _w600k->Postprocess(output_current_tensor);
 
-  float score = w600k.CalculateSimilarity(target_vector.feature_vector,
-                                          current_vector.feature_vector);
+  float score = _w600k->CalculateSimilarity(target_vector.feature_vector,
+                                            current_vector.feature_vector);
 
   spdlog::info("Similarity Score: {}", score);
 
-  return w600k.CheckEqual(score, w600k.target_score);
+  return _w600k->CheckEqual(score, _w600k->target_score);
 };
 
 void ModelRunner::StartInference(ThreadCapture *cap) {
   cv::Mat frame;
-  cap->_frame_queue.try_pop(frame);
-  if (frame.empty()) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    spdlog::warn("ModelRunner: The frame is empty!");
-    return;
-  }
-  bool is_get_frame = cap->_frame_queue.try_pop(frame);
 
-  if (is_get_frame) {
-    spdlog::info("Success get frame from Camera {}", cap->_camera.name);
-  } else {
-    spdlog::info("Failed to get frame from Camera {}", cap->_camera.name);
+  // 只取一次
+  if (!cap->_frame_queue.try_pop(frame) || frame.empty()) {
+    // 队列空或者帧无效，稍微睡一下避免死循环打爆 CPU
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    return;
   }
 
   spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
@@ -185,7 +184,7 @@ void ModelRunner::StartInference(ThreadCapture *cap) {
                   cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
     }
 
-    cap->_frame_queue.push(frame.clone());
+    cap->_display_queue.push(frame.clone());
   } else {
     spdlog::warn("Fake Face on Cam {}", cap->_camera.id);
   }

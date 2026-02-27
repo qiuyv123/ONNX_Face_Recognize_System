@@ -66,15 +66,14 @@ VideoStreamCreater::capture_create(std::vector<Camera> &camera_list) {
 void Thread_pool::creat_pool(
     std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
     std::function<void(ThreadCapture *)> inference_func) {
-  m_pool = std::make_unique<boost::asio::thread_pool>(thread_list.size() + 2);
+  m_pool = std::make_unique<boost::asio::thread_pool>(thread_list.size() + 1);
 
   for (auto &thread : thread_list) {
     ThreadCapture *raw_ptr = thread.get();
 
     boost::asio::post(*m_pool, [&, inference_func]() {
-      while (1) {
-        inference_func(raw_ptr);
-      }
+      inference_func(raw_ptr);
+      spdlog::info("Inference Thread running in thread pool!");
     });
   }
 }

@@ -45,7 +45,7 @@ Ort::Value FeatureDet::Preprocess(const cv::Mat &frame,
 
 std::vector<Ort::Value> FeatureDet::RunInference(const cv::Mat &frame,
                                                  SCRFD::FaceInfo face_info) {
-  input_tensor = Preprocess(frame, face_info);
+  Ort::Value input_tensor = Preprocess(frame, face_info);
   std::vector<const char *> input_names_char(input_names.size(), nullptr);
 
   std::transform(std::begin(input_names), std::end(input_names),
