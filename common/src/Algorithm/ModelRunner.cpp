@@ -229,12 +229,16 @@ void ModelRunner::FrameInference(ThreadCapture *cap) {
       cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
                   cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
 
-      cap->_faceinfo_queue.push(std::move(info));
+      if (!cap->_faceinfo_queue.try_push(info)) {
+        spdlog::warn("ModelRunner:Faceinfo queue full, drop frame");
+      }
     }
 
-    cap->_display_queue.push(frame.clone());
+    if (!cap->_display_queue.try_push(frame.clone())) {
+      spdlog::warn("ModelRunner:Display queue full, drop frame");
+    }
   } else {
-    spdlog::warn("Fake Face on Cam {}", cap->_camera.id);
+    spdlog::warn("ModelRunner: Fake Face on Cam {}", cap->_camera.id);
   }
 }
 
@@ -245,9 +249,12 @@ void ModelRunner::FeatureInference(ThreadCapture *cap) {
     auto feature = w600k_get_feature(info.frame, info.faceinfo);
 
     // 发送最终结果
-    cap->_feature_queue.push(std::move(feature));
+    if (cap->_feature_queue.try_push(std::move(feature))) {
+      spdlog::warn("ModelRunner:Feature queue full, drop frame");
+    }
 
-    spdlog::info("Success get feature from Camera {}!", cap->_camera.name);
+    spdlog::info("ModelRunner: Success get feature from Camera {}!",
+                 cap->_camera.name);
     // task 析构时自动释放 face_roi 内存
   } else {
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
