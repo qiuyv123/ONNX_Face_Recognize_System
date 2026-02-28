@@ -87,7 +87,9 @@ void Thread_pool::creat_pool(
     std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
     std::function<void(ThreadCapture *)> frame_func,
     std::function<void(ThreadCapture *)> extract_func) {
-  m_pool = std::make_unique<boost::asio::thread_pool>(thread_list.size() + 1);
+  size_t cameras = thread_list.size();
+  size_t pool_size = cameras * 3 + 1;
+  m_pool = std::make_unique<boost::asio::thread_pool>(pool_size);
 
   for (auto &thread : thread_list) {
     ThreadCapture *raw_ptr = thread.get();

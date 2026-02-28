@@ -83,6 +83,7 @@ ModelRunner::get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face) {
 std::vector<float> ModelRunner::w600k_get_feature(cv::Mat frame,
                                                   SCRFD::FaceInfo face) {
 
+  spdlog::info("ModelRunner : Start get Feature!");
   cv::Mat aligned_face = _w600k->AlignFace(frame(face.rect), face.landmarks,
                                            refer_points.align_reference_point);
 
@@ -205,10 +206,20 @@ void ModelRunner::FrameInference(ThreadCapture *cap) {
 
   if (is_real_person) {
     for (const auto &face : faces) {
+
+      cv::Rect safe_rect = cv::Rect(0, 0, frame.cols, frame.rows);
+
+      // 2. 可选：如果裁剪后太小，跳过
+      if (safe_rect.width < 10 || safe_rect.height < 10) {
+        spdlog::warn("Face rect too small after clipping, skip");
+        continue;
+      }
+
+      // 3. 安全裁剪
       Info_from_SCRFD info;
       info.faceinfo = face;
 
-      cv::Mat roi = frame(face.rect).clone();
+      cv::Mat roi = frame(safe_rect).clone();
       info.frame = std::move(roi);
 
       cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);

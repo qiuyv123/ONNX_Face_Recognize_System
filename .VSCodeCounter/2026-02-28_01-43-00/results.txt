@@ -1,0 +1,209 @@
+Date : 2026-02-28 01:43:00
+Directory : d:\A_Qtprogram\Face_reco
+Total : 144 files,  39206 codes, 4257 comments, 7403 blanks, all 50866 lines
+
+Languages
++------------------+------------+------------+------------+------------+------------+
+| language         | files      | code       | comment    | blank      | total      |
++------------------+------------+------------+------------+------------+------------+
+| C++              |        129 |     38,147 |      4,148 |      7,196 |     49,491 |
+| qml              |          4 |        464 |         86 |        101 |        651 |
+| Markdown         |          3 |        293 |          0 |         62 |        355 |
+| CMake            |          2 |        119 |         23 |         30 |        172 |
+| XML              |          1 |         96 |          0 |          0 |         96 |
+| JSON             |          2 |         34 |          0 |          1 |         35 |
+| YAML             |          1 |         26 |          0 |          6 |         32 |
+| reStructuredText |          1 |         22 |          0 |          6 |         28 |
+| Ini              |          1 |          5 |          0 |          1 |          6 |
++------------------+------------+------------+------------+------------+------------+
+
+Directories
++-------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| path                                                                          | files      | code       | comment    | blank      | total      |
++-------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| .                                                                             |        144 |     39,206 |      4,257 |      7,403 |     50,866 |
+| . (Files)                                                                     |          5 |        355 |         19 |         85 |        459 |
+| .idea                                                                         |          1 |         96 |          0 |          0 |         96 |
+| common                                                                        |        131 |     38,145 |      4,123 |      7,142 |     49,410 |
+| common\include                                                                |        114 |     36,777 |      3,941 |      6,752 |     47,470 |
+| common\include (Files)                                                        |          2 |     15,764 |      1,027 |      2,847 |     19,638 |
+| common\include\Algorithm                                                      |          2 |        275 |         13 |         87 |        375 |
+| common\include\Database                                                       |          1 |         24 |          7 |          9 |         40 |
+| common\include\Qt                                                             |          1 |         50 |          7 |         12 |         69 |
+| common\include\VideoStream                                                    |          2 |        144 |         11 |         50 |        205 |
+| common\include\Web                                                            |          1 |         37 |          0 |         15 |         52 |
+| common\include\spdlog                                                         |        105 |     20,483 |      2,876 |      3,732 |     27,091 |
+| common\include\spdlog (Files)                                                 |         17 |      2,489 |        443 |        624 |      3,556 |
+| common\include\spdlog\cfg                                                     |          4 |        125 |         53 |         37 |        215 |
+| common\include\spdlog\details                                                 |         27 |      2,232 |        293 |        544 |      3,069 |
+| common\include\spdlog\fmt                                                     |         23 |     13,032 |      1,701 |      1,907 |     16,640 |
+| common\include\spdlog\fmt (Files)                                             |          8 |        266 |         78 |         53 |        397 |
+| common\include\spdlog\fmt\bundled                                             |         15 |     12,766 |      1,623 |      1,854 |     16,243 |
+| common\include\spdlog\sinks                                                   |         34 |      2,605 |        386 |        620 |      3,611 |
+| common\qml                                                                    |          4 |        464 |         86 |        101 |        651 |
+| common\qml (Files)                                                            |          1 |        237 |         32 |         55 |        324 |
+| common\qml\components                                                         |          3 |        227 |         54 |         46 |        327 |
+| common\src                                                                    |         13 |        904 |         96 |        289 |      1,289 |
+| common\src (Files)                                                            |          2 |        106 |         32 |         32 |        170 |
+| common\src\Algorithm                                                          |          6 |        549 |         50 |        179 |        778 |
+| common\src\DataBase                                                           |          1 |          1 |          0 |          1 |          2 |
+| common\src\Qt                                                                 |          1 |         45 |         12 |         16 |         73 |
+| common\src\VideoStream                                                        |          2 |         95 |          1 |         35 |        131 |
+| common\src\Web                                                                |          1 |        108 |          1 |         26 |        135 |
+| config                                                                        |          1 |         26 |          0 |          6 |         32 |
+| models                                                                        |          2 |         68 |          0 |          2 |         70 |
+| models (Files)                                                                |          1 |         34 |          0 |          1 |         35 |
+| models\buffalo_s                                                              |          1 |         34 |          0 |          1 |         35 |
+| test                                                                          |          4 |        516 |        115 |        168 |        799 |
++-------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+
+Files
++-------------------------------------------------------------------------------+------------------+------------+------------+------------+------------+
+| filename                                                                      | language         | code       | comment    | blank      | total      |
++-------------------------------------------------------------------------------+------------------+------------+------------+------------+------------+
+| d:\A_Qtprogram\Face_reco\.idea\workspace.xml                                  | XML              |         96 |          0 |          0 |         96 |
+| d:\A_Qtprogram\Face_reco\.qmlls.ini                                           | Ini              |          5 |          0 |          1 |          6 |
+| d:\A_Qtprogram\Face_reco\CMakeLists.txt                                       | CMake            |         91 |         19 |         23 |        133 |
+| d:\A_Qtprogram\Face_reco\README.md                                            | Markdown         |        225 |          0 |         60 |        285 |
+| d:\A_Qtprogram\Face_reco\common\include\Algorithm\FaceEngine.h                | C++              |        114 |         12 |         34 |        160 |
+| d:\A_Qtprogram\Face_reco\common\include\Algorithm\Inference.h                 | C++              |        161 |          1 |         53 |        215 |
+| d:\A_Qtprogram\Face_reco\common\include\Config_Loader.h                       | C++              |         43 |          0 |          7 |         50 |
+| d:\A_Qtprogram\Face_reco\common\include\Database\RecordSQLite.h               | C++              |         24 |          7 |          9 |         40 |
+| d:\A_Qtprogram\Face_reco\common\include\Qt\FaceRecoBackend.h                  | C++              |         50 |          7 |         12 |         69 |
+| d:\A_Qtprogram\Face_reco\common\include\VideoStream\Camera.h                  | C++              |         20 |          0 |          6 |         26 |
+| d:\A_Qtprogram\Face_reco\common\include\VideoStream\VideoStreamCreater.h      | C++              |        124 |         11 |         44 |        179 |
+| d:\A_Qtprogram\Face_reco\common\include\Web\FaceUploader.h                    | C++              |         37 |          0 |         15 |         52 |
+| d:\A_Qtprogram\Face_reco\common\include\httplib.h                             | C++              |     15,721 |      1,027 |      2,840 |     19,588 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\async.h                        | C++              |         64 |         18 |         18 |        100 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\async_logger-inl.h             | C++              |         65 |          7 |         13 |         85 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\async_logger.h                 | C++              |         46 |         14 |         15 |         75 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\cfg\argv.h                     | C++              |         20 |         12 |          9 |         41 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\cfg\env.h                      | C++              |         14 |         17 |          6 |         37 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\cfg\helpers-inl.h              | C++              |         78 |         13 |         16 |        107 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\cfg\helpers.h                  | C++              |         13 |         11 |          6 |         30 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\common-inl.h                   | C++              |         49 |          3 |         17 |         69 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\common.h                       | C++              |        315 |         27 |         65 |        407 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\backtracer-inl.h       | C++              |         50 |          3 |         11 |         64 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\backtracer.h           | C++              |         29 |          5 |         12 |         46 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\circular_q.h           | C++              |         75 |         17 |         24 |        116 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\console_globals.h      | C++              |         21 |          2 |          6 |         29 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\file_helper-inl.h      | C++              |        100 |         24 |         28 |        152 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\file_helper.h          | C++              |         33 |         18 |         11 |         62 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\fmt_helper.h           | C++              |        113 |         13 |         16 |        142 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\log_msg-inl.h          | C++              |         34 |          2 |          9 |         45 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\log_msg.h              | C++              |         30 |          3 |          8 |         41 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\log_msg_buffer-inl.h   | C++              |         42 |          2 |         11 |         55 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\log_msg_buffer.h       | C++              |         20 |          4 |          9 |         33 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\mpmc_blocking_q.h      | C++              |        131 |         20 |         27 |        178 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\null_mutex.h           | C++              |         23 |          3 |         10 |         36 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\os-inl.h               | C++              |        458 |         40 |         73 |        571 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\os.h                   | C++              |         58 |         34 |         36 |        128 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\periodic_worker-inl.h  | C++              |         18 |          3 |          6 |         27 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\periodic_worker.h      | C++              |         42 |          9 |          8 |         59 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\registry-inl.h         | C++              |        209 |         13 |         49 |        271 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\registry.h             | C++              |         79 |         18 |         35 |        132 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\synchronous_factory.h  | C++              |         14 |          3 |          6 |         23 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\tcp_client-windows.h   | C++              |        173 |         14 |         31 |        218 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\tcp_client.h           | C++              |        159 |         17 |         28 |        204 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\thread_pool-inl.h      | C++              |         96 |          5 |         25 |        126 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\thread_pool.h          | C++              |         80 |         11 |         27 |        118 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\udp_client-windows.h   | C++              |         78 |          4 |         17 |         99 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\udp_client.h           | C++              |         59 |          6 |         17 |         82 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\details\windows_include.h      | C++              |          8 |          0 |          4 |         12 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bin_to_hex.h               | C++              |        167 |         27 |         31 |        225 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\args.h             | C++              |        130 |         58 |         33 |        221 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\base.h             | C++              |      2,325 |        304 |        382 |      3,011 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\chrono.h           | C++              |      1,862 |        156 |        229 |      2,247 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\color.h            | C++              |        461 |        119 |         58 |        638 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\compile.h          | C++              |        462 |         52 |         75 |        589 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\core.h             | C++              |          1 |          3 |          2 |          6 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\fmt.license.rst    | reStructuredText |         22 |          0 |          6 |         28 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\format-inl.h       | C++              |      1,659 |        119 |        171 |      1,949 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\format.h           | C++              |      3,455 |        490 |        451 |      4,396 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\os.h               | C++              |        234 |        114 |         80 |        428 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\ostream.h          | C++              |        121 |         26 |         21 |        168 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\printf.h           | C++              |        470 |         77 |         78 |        625 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\ranges.h           | C++              |        671 |         61 |        120 |        852 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\std.h              | C++              |        600 |         35 |         93 |        728 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\bundled\xchar.h            | C++              |        293 |          9 |         55 |        357 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\chrono.h                   | C++              |         14 |          7 |          3 |         24 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\compile.h                  | C++              |         14 |          7 |          3 |         24 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\fmt.h                      | C++              |         15 |          8 |          4 |         27 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\ostr.h                     | C++              |         14 |          7 |          3 |         24 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\ranges.h                   | C++              |         14 |          7 |          3 |         24 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\std.h                      | C++              |         14 |          8 |          3 |         25 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fmt\xchar.h                    | C++              |         14 |          7 |          3 |         24 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\formatter.h                    | C++              |         11 |          2 |          5 |         18 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\fwd.h                          | C++              |         11 |          2 |          6 |         19 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\logger-inl.h                   | C++              |        147 |         15 |         37 |        199 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\logger.h                       | C++              |        272 |         37 |         71 |        380 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\mdc.h                          | C++              |         30 |         10 |         13 |         53 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\pattern_formatter-inl.h        | C++              |      1,077 |         69 |        206 |      1,352 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\pattern_formatter.h            | C++              |         87 |          7 |         25 |        119 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\android_sink.h           | C++              |        101 |         13 |         24 |        138 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\ansicolor_sink-inl.h     | C++              |        113 |          9 |         21 |        143 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\ansicolor_sink.h         | C++              |         85 |         12 |         22 |        119 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\base_sink-inl.h          | C++              |         45 |          2 |         13 |         60 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\base_sink.h              | C++              |         33 |          9 |         10 |         52 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\basic_file_sink-inl.h    | C++              |         36 |          2 |         11 |         49 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\basic_file_sink.h        | C++              |         46 |          8 |         13 |         67 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\callback_sink.h          | C++              |         34 |          9 |         14 |         57 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\daily_file_sink.h        | C++              |        199 |         29 |         27 |        255 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\dist_sink.h              | C++              |         60 |          4 |         18 |         82 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\dup_filter_sink.h        | C++              |         53 |         26 |         13 |         92 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\hourly_file_sink.h       | C++              |        151 |         20 |         23 |        194 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\kafka_sink.h             | C++              |         89 |          9 |         22 |        120 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\mongo_sink.h             | C++              |         83 |          8 |         18 |        109 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\msvc_sink.h              | C++              |         49 |          6 |         14 |         69 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\null_sink.h              | C++              |         29 |          2 |         11 |         42 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\ostream_sink.h           | C++              |         32 |          2 |         10 |         44 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\qt_sinks.h               | C++              |        221 |         45 |         43 |        309 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\ringbuffer_sink.h        | C++              |         55 |          5 |         12 |         72 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\rotating_file_sink-inl.h | C++              |        138 |         18 |         24 |        180 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\rotating_file_sink.h     | C++              |         64 |         15 |         15 |         94 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\sink-inl.h               | C++              |         14 |          2 |          7 |         23 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\sink.h                   | C++              |         23 |          3 |          9 |         35 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\stdout_color_sinks-inl.h | C++              |         28 |          2 |          9 |         39 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\stdout_color_sinks.h     | C++              |         37 |          2 |         11 |         50 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\stdout_sinks-inl.h       | C++              |         94 |         11 |         23 |        128 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\stdout_sinks.h           | C++              |         59 |          3 |         23 |         85 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\syslog_sink.h            | C++              |         75 |         13 |         17 |        105 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\systemd_sink.h           | C++              |         94 |          9 |         19 |        122 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\tcp_sink.h               | C++              |         64 |          9 |         17 |         90 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\udp_sink.h               | C++              |         46 |          8 |         16 |         70 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\win_eventlog_sink.h      | C++              |        162 |         46 |         53 |        261 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\wincolor_sink-inl.h      | C++              |        137 |         15 |         21 |        173 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\sinks\wincolor_sink.h          | C++              |         56 |         10 |         17 |         83 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\spdlog-inl.h                   | C++              |         66 |          2 |         29 |         97 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\spdlog.h                       | C++              |        208 |         78 |         69 |        355 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\stopwatch.h                    | C++              |         34 |         22 |         11 |         67 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\tweakme.h                      | C++              |          1 |        128 |         20 |        149 |
+| d:\A_Qtprogram\Face_reco\common\include\spdlog\version.h                      | C++              |          6 |          2 |          4 |         12 |
+| d:\A_Qtprogram\Face_reco\common\qml\Main.qml                                  | qml              |        237 |         32 |         55 |        324 |
+| d:\A_Qtprogram\Face_reco\common\qml\components\NavButton.qml                  | qml              |         50 |          6 |         10 |         66 |
+| d:\A_Qtprogram\Face_reco\common\qml\components\Selector.qml                   | qml              |        147 |         34 |         27 |        208 |
+| d:\A_Qtprogram\Face_reco\common\qml\components\VideoMonitor.qml               | qml              |         30 |         14 |          9 |         53 |
+| d:\A_Qtprogram\Face_reco\common\src\Algorithm\2d106det.cpp                    | C++              |         95 |          7 |         28 |        130 |
+| d:\A_Qtprogram\Face_reco\common\src\Algorithm\FaceEngine.cpp                  | C++              |         96 |          6 |         28 |        130 |
+| d:\A_Qtprogram\Face_reco\common\src\Algorithm\MiniFASNetV2.cpp                | C++              |         18 |          1 |          5 |         24 |
+| d:\A_Qtprogram\Face_reco\common\src\Algorithm\ModelRunner.cpp                 | C++              |        185 |         18 |         73 |        276 |
+| d:\A_Qtprogram\Face_reco\common\src\Algorithm\SCRFD.cpp                       | C++              |         74 |          6 |         24 |        104 |
+| d:\A_Qtprogram\Face_reco\common\src\Algorithm\w600k_mbf.cpp                   | C++              |         81 |         12 |         21 |        114 |
+| d:\A_Qtprogram\Face_reco\common\src\Config_Loader.cpp                         | C++              |         58 |         16 |         19 |         93 |
+| d:\A_Qtprogram\Face_reco\common\src\DataBase\RecordSQLite.cpp                 | C++              |          1 |          0 |          1 |          2 |
+| d:\A_Qtprogram\Face_reco\common\src\Qt\Videostream.cpp                        | C++              |         45 |         12 |         16 |         73 |
+| d:\A_Qtprogram\Face_reco\common\src\VideoStream\Cameras.cpp                   | C++              |         15 |          0 |          8 |         23 |
+| d:\A_Qtprogram\Face_reco\common\src\VideoStream\VideoStreamCreater.cpp        | C++              |         80 |          1 |         27 |        108 |
+| d:\A_Qtprogram\Face_reco\common\src\Web\FaceUploader.cpp                      | C++              |        108 |          1 |         26 |        135 |
+| d:\A_Qtprogram\Face_reco\common\src\main.cpp                                  | C++              |         48 |         16 |         13 |         77 |
+| d:\A_Qtprogram\Face_reco\config\config.yaml                                   | YAML             |         26 |          0 |          6 |         32 |
+| d:\A_Qtprogram\Face_reco\models\buffalo_s\model_info.md                       | Markdown         |         34 |          0 |          1 |         35 |
+| d:\A_Qtprogram\Face_reco\models\model_info.md                                 | Markdown         |         34 |          0 |          1 |         35 |
+| d:\A_Qtprogram\Face_reco\test\CMakeLists.txt                                  | CMake            |         28 |          4 |          7 |         39 |
+| d:\A_Qtprogram\Face_reco\test\Inference_test.cpp                              | C++              |        236 |         64 |         82 |        382 |
+| d:\A_Qtprogram\Face_reco\test\Video_test.cpp                                  | C++              |        216 |         40 |         68 |        324 |
+| d:\A_Qtprogram\Face_reco\test\Web_test.cpp                                    | C++              |         36 |          7 |         11 |         54 |
+| d:\A_Qtprogram\Face_reco\vcpkg-configuration.json                             | JSON             |         14 |          0 |          1 |         15 |
+| d:\A_Qtprogram\Face_reco\vcpkg.json                                           | JSON             |         20 |          0 |          0 |         20 |
+| Total                                                                         |                  |     39,206 |      4,257 |      7,403 |     50,866 |
++-------------------------------------------------------------------------------+------------------+------------+------------+------------+------------+

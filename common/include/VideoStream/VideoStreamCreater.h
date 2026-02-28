@@ -1,12 +1,12 @@
 #pragma once
 
+#include "Camera.h"
+#include "Inference.h"
 #include <condition_variable>
 #include <mutex>
 #include <queue>
+#include <string_view>
 #include <vector>
-
-#include "Camera.h"
-#include "Inference.h"
 
 #include "spdlog/spdlog.h"
 #include <boost/asio.hpp>
@@ -15,7 +15,21 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/videoio.hpp>
 
+template <typename T> constexpr std::string_view type_name() {
+  return "unknown";
+}
+template <> constexpr std::string_view type_name<cv::Mat>() {
+  return "cv::Mat";
+}
+template <> constexpr std::string_view type_name<std::vector<float>>() {
+  return "std::vector<float>";
+}
+template <> constexpr std::string_view type_name<Info_from_SCRFD>() {
+  return "Info_from_SCRFD";
+}
+
 template <typename T> class QueueWithLock {
+
 public:
   QueueWithLock(size_t size) : _max_size(size) {}
 
@@ -24,13 +38,24 @@ public:
     std::unique_lock<std::mutex> lock(_mutex);
 
     if (_queue.size() >= _max_size) {
-      spdlog::warn("QueueWithLock: Queue is full, waiting for space...");
+      spdlog::warn("QueueWithLock: {} Queue is full, waiting for space...",
+                   type_name<T>());
     }
 
     // 【关键点】：如果队列已满，这里会卡住，直到有消费者腾出空位
     _not_full.wait(lock, [this]() { return _queue.size() < _max_size; });
 
     _queue.push(value);
+  }
+
+  bool try_push(T value) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (_queue.size() >= _max_size) {
+      return false;
+    }
+    _queue.push(std::move(value));
+    _not_full.notify_one();
+    return true;
   }
 
   // 消费者调用：取出数据 (如果队列空了，返回 false)
@@ -84,7 +109,7 @@ class ThreadCapture {
 public:
   ThreadCapture(Camera &cam, size_t size = 10)
       : _camera(cam), _frame_queue(size), _display_queue(size),
-        _faceinfo_queue(5), _feature_queue(3) {
+        _faceinfo_queue(10), _feature_queue(10) {
     start();
   }
 
