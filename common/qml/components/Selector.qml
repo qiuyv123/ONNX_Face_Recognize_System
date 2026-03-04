@@ -1,6 +1,7 @@
 // CameraSelector.qml
 import QtQuick 
-import QtQuick.Controls   // 使用Qt官方Controls（更稳定）
+import QtQuick.Controls 
+import QtQuick.Layouts  
 
 // ★ 组件根元素：Item（无形容器，便于嵌入任何布局）
 Item {
@@ -10,7 +11,7 @@ Item {
     property string currentCameraId: ""
     
     // 摄像机列表数据（从C++传入）
-    // 格式：[ {id: "CAM-001", name: "大门", location: "东门", active: true}, ... ]
+    // 格式：[ {id: "CAM-001", name: "大门", location: "东门", active: true} , ... ]
     property var cameraList: []
     
     // 组件尺寸
@@ -49,7 +50,7 @@ Item {
         }
         
         // 左侧：显示当前摄像机信息
-        Row {
+        RowLayout {
             anchors.left: parent.left
             anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
@@ -117,8 +118,8 @@ Item {
             // ★ 动态生成列表项（Repeater）
             Repeater {
                 model: cameraList  // 绑定外部传入的列表
-                
-                // 单个选项的模板
+               // 单个选项的模板
+               
                 Rectangle {
                     width: parent.width
                     height: 36

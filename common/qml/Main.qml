@@ -6,17 +6,10 @@ import "components"
 ApplicationWindow {
     id: window
     visible: true
-    width: 1024
+    width: 1366
     height: 768
     title: "Face Reco System"
     color: "#1E1E1E"
-
-    // --- 0. 模拟后端 ---
-    property var backend: typeof cppBackend !== "undefined" ? cppBackend : mockBackend
-    QtObject {
-        id: mockBackend
-        function startRecognition() { console.log("【模拟】开始识别..."); }
-    }
 
 
 
@@ -26,7 +19,7 @@ ApplicationWindow {
         {id: "CAM-003", name: "停车场摄像头", location: "地下B1", active: true}
     ]
     
-    // 当前选中的摄像机ID（可持久化到Settings）
+
     property string selectedCameraId: "CAM-001"
 
 
@@ -98,7 +91,7 @@ ApplicationWindow {
         anchors.top: parent.top
         anchors.margins: 20
         
-        // ★ 绑定数据（关键！）
+      
         currentCameraId: selectedCameraId  // 双向绑定当前选中
         cameraList: cameraListFromBackend   // 绑定摄像机列表
         
@@ -118,7 +111,7 @@ ApplicationWindow {
     }
     
             Connections {
-                target: mockBackend
+                target: backend
                 function onFrameReady() { liveView.source = "image://live/frame_" + Math.random() }
             }
             ColumnLayout {
@@ -129,7 +122,7 @@ ApplicationWindow {
                     width: 640; height: 480; color: "black"; border.color: "lime"
                     Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false }
                 }
-                Button { text: "启动系统"; Layout.alignment: Qt.AlignHCenter; onClicked: backend.startRecognition() }
+                Button { text: "启动系统"; Layout.alignment: Qt.AlignHCenter; onClicked: backend.startCamera() }
             }
         }
     }

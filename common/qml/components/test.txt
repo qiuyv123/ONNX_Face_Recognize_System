@@ -1,0 +1,1673 @@
+// FaceRecognitionSystem.qml
+// 完整的人脸识别系统UI - 包含监控、管理、设置、日志四大模块
+// 已修复ID大小写警告和属性重复定义问题
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Effects
+import QtQuick.Shapes
+
+ApplicationWindow {
+    id: mainWindow
+    visible: true
+    width: 1400
+    height: 900
+    title: "Intelligent Face Recognition System"
+    color: "#0A0E14" // 主背景色
+
+    // 全局属性
+    property bool isRecognizing: false
+    property int frameCounter: 0
+    property real currentFps: 0.0
+    property real inferenceTime: 0.0
+    property var recognizedList: [] // 已识别列表模型
+
+    // 颜色主题定义
+    QtObject {
+        id: themeManager
+        property color background: "#0A0E14"
+        property color surface: "#12171E"
+        property color surfaceVariant: "#1A2028"
+        property color primary: "#3B82F6"
+        property color primaryDark: "#2563EB"
+        property color accent: "#10B981"
+        property color warning: "#F59E0B"
+        property color danger: "#EF4444"
+        property color textPrimary: "#F3F4F6"
+        property color textSecondary: "#9CA3AF"
+        property color border: "#1F2937"
+        property color glass: "#1E293B"
+    }
+
+    // 背景装饰 - 科技感网格
+    Canvas {
+        id: backgroundGrid
+        anchors.fill: parent
+        opacity: 0.15
+        onPaint: {
+            var ctx = getContext("2d")
+            ctx.clearRect(0, 0, width, height)
+            ctx.strokeStyle = "#3B82F6"
+            ctx.lineWidth = 0.5
+            
+            // 绘制网格
+            var gridSize = 40
+            for (var x = 0; x <= width; x += gridSize) {
+                ctx.beginPath()
+                ctx.moveTo(x, 0)
+                ctx.lineTo(x, height)
+                ctx.stroke()
+            }
+            for (var y = 0; y <= height; y += gridSize) {
+                ctx.beginPath()
+                ctx.moveTo(0, y)
+                ctx.lineTo(width, y)
+                ctx.stroke()
+            }
+        }
+    }
+
+    // 顶部标题栏
+    Rectangle {
+        id: topBar
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 60
+        color: themeManager.surface
+        z: 100
+
+        // 底部阴影线
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: themeManager.primary }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            spacing: 20
+
+            // Logo区域
+            Row {
+                spacing: 12
+                Rectangle {
+                    width: 32
+                    height: 32
+                    radius: 6
+                    color: themeManager.primary
+                    Label {
+                        anchors.centerIn: parent
+                        text: "FR"
+                        color: "white"
+                        font.bold: true
+                        font.pixelSize: 14
+                    }
+                }
+                Label {
+                    text: "FACE RECOGNITION"
+                    color: themeManager.textPrimary
+                    font.pixelSize: 18
+                    font.bold: true
+                    font.letterSpacing: 2
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            // 状态指示器组
+            Row {
+                spacing: 25
+                anchors.verticalCenter: parent.verticalCenter
+
+                // FPS显示
+                Column {
+                    spacing: 2
+                    Row {
+                        spacing: 6
+                        Rectangle {
+                            width: 16; height: 16; radius: 2
+                            color: "transparent"
+                            border.color: currentFps > 20 ? themeManager.accent : themeManager.warning
+                            Label {
+                                anchors.centerIn: parent
+                                text: "S"
+                                color: currentFps > 20 ? themeManager.accent : themeManager.warning
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+                        }
+                        Text {
+                            text: currentFps.toFixed(1) + " FPS"
+                            color: currentFps > 20 ? themeManager.accent : themeManager.warning
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                    }
+                    Text {
+                        text: "帧率"
+                        color: themeManager.textSecondary
+                        font.pixelSize: 10
+                        font.letterSpacing: 1
+                    }
+                }
+
+                // 延迟显示
+                Column {
+                    spacing: 2
+                    Row {
+                        spacing: 6
+                        Rectangle {
+                            width: 16; height: 16; radius: 2
+                            color: "transparent"
+                            border.color: inferenceTime < 50 ? themeManager.accent : themeManager.warning
+                            Label {
+                                anchors.centerIn: parent
+                                text: "T"
+                                color: inferenceTime < 50 ? themeManager.accent : themeManager.warning
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+                        }
+                        Text {
+                            text: inferenceTime.toFixed(0) + " ms"
+                            color: inferenceTime < 50 ? themeManager.accent : themeManager.warning
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                    }
+                    Text {
+                        text: "推理耗时"
+                        color: themeManager.textSecondary
+                        font.pixelSize: 10
+                        font.letterSpacing: 1
+                    }
+                }
+
+                // 设备状态
+                Column {
+                    spacing: 2
+                    Row {
+                        spacing: 6
+                        Rectangle {
+                            width: 16; height: 16; radius: 2
+                            color: themeManager.primary
+                            Label {
+                                anchors.centerIn: parent
+                                text: "C"
+                                color: "white"
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+                        }
+                        Text {
+                            text: "GPU Active"
+                            color: themeManager.primary
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                    }
+                    Text {
+                        text: "设备"
+                        color: themeManager.textSecondary
+                        font.pixelSize: 10
+                        font.letterSpacing: 1
+                    }
+                }
+            }
+
+            // 系统时间
+            Label {
+                id: systemTimeLabel
+                color: themeManager.textSecondary
+                font.pixelSize: 14
+                text: Qt.formatDateTime(new Date(), "hh:mm:ss")
+                
+                Timer {
+                    interval: 1000
+                    running: true
+                    repeat: true
+                    onTriggered: systemTimeLabel.text = Qt.formatDateTime(new Date(), "hh:mm:ss")
+                }
+            }
+
+            // 设置按钮
+            Rectangle {
+                width: 40
+                height: 40
+                radius: 8
+                color: settingsMouseArea.containsMouse ? themeManager.surfaceVariant : "transparent"
+                
+                Label {
+                    anchors.centerIn: parent
+                    text: "⚙"
+                    color: themeManager.textSecondary
+                    font.pixelSize: 18
+                }
+                
+                MouseArea {
+                    id: settingsMouseArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: settingsPanel.open()
+                }
+            }
+        }
+    }
+
+    // 主内容区域 (侧边栏 + 主视图)
+    RowLayout {
+        anchors.top: topBar.bottom
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        spacing: 0
+
+        // 左侧导航栏
+        Rectangle {
+            id: sideNavBar
+            Layout.fillHeight: true
+            Layout.preferredWidth: 80
+            color: themeManager.surface
+
+            Column {
+                anchors.top: parent.top
+                anchors.topMargin: 30
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 15
+
+                // 导航按钮1
+                Rectangle {
+                    id: navMonitor
+                    width: 60
+                    height: 60
+                    radius: 12
+                    color: mainStack.currentIndex === 0 ? themeManager.primary : "transparent"
+                    opacity: mainStack.currentIndex === 0 ? 0.2 : 1.0
+                    
+                    Rectangle {
+                        visible: mainStack.currentIndex === 0
+                        width: 3
+                        height: 30
+                        radius: 1.5
+                        color: themeManager.primary
+                        anchors.left: parent.left
+                        anchors.leftMargin: -10
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Label { text: "◉"; color: mainStack.currentIndex === 0 ? themeManager.primary : themeManager.textSecondary; font.pixelSize: 20; anchors.horizontalCenter: parent.horizontalCenter }
+                        Text { text: "监控"; color: mainStack.currentIndex === 0 ? themeManager.primary : themeManager.textSecondary; font.pixelSize: 11; anchors.horizontalCenter: parent.horizontalCenter }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: mainStack.currentIndex = 0
+                    }
+                }
+
+                // 导航按钮2
+                Rectangle {
+                    id: navMember
+                    width: 60
+                    height: 60
+                    radius: 12
+                    color: mainStack.currentIndex === 1 ? themeManager.primary : "transparent"
+                    opacity: mainStack.currentIndex === 1 ? 0.2 : 1.0
+                    
+                    Rectangle {
+                        visible: mainStack.currentIndex === 1
+                        width: 3
+                        height: 30
+                        radius: 1.5
+                        color: themeManager.primary
+                        anchors.left: parent.left
+                        anchors.leftMargin: -10
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Label { text: "☻"; color: mainStack.currentIndex === 1 ? themeManager.primary : themeManager.textSecondary; font.pixelSize: 20; anchors.horizontalCenter: parent.horizontalCenter }
+                        Text { text: "成员"; color: mainStack.currentIndex === 1 ? themeManager.primary : themeManager.textSecondary; font.pixelSize: 11; anchors.horizontalCenter: parent.horizontalCenter }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: mainStack.currentIndex = 1
+                    }
+                }
+
+                // 导航按钮3
+                Rectangle {
+                    id: navLog
+                    width: 60
+                    height: 60
+                    radius: 12
+                    color: mainStack.currentIndex === 2 ? themeManager.primary : "transparent"
+                    opacity: mainStack.currentIndex === 2 ? 0.2 : 1.0
+                    
+                    Rectangle {
+                        visible: mainStack.currentIndex === 2
+                        width: 3
+                        height: 30
+                        radius: 1.5
+                        color: themeManager.primary
+                        anchors.left: parent.left
+                        anchors.leftMargin: -10
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Label { text: "☰"; color: mainStack.currentIndex === 2 ? themeManager.primary : themeManager.textSecondary; font.pixelSize: 20; anchors.horizontalCenter: parent.horizontalCenter }
+                        Text { text: "日志"; color: mainStack.currentIndex === 2 ? themeManager.primary : themeManager.textSecondary; font.pixelSize: 11; anchors.horizontalCenter: parent.horizontalCenter }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: mainStack.currentIndex = 2
+                    }
+                }
+
+                // 导航按钮4
+                Rectangle {
+                    id: navStats
+                    width: 60
+                    height: 60
+                    radius: 12
+                    color: mainStack.currentIndex === 3 ? themeManager.primary : "transparent"
+                    opacity: mainStack.currentIndex === 3 ? 0.2 : 1.0
+                    
+                    Rectangle {
+                        visible: mainStack.currentIndex === 3
+                        width: 3
+                        height: 30
+                        radius: 1.5
+                        color: themeManager.primary
+                        anchors.left: parent.left
+                        anchors.leftMargin: -10
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Label { text: "◎"; color: mainStack.currentIndex === 3 ? themeManager.primary : themeManager.textSecondary; font.pixelSize: 20; anchors.horizontalCenter: parent.horizontalCenter }
+                        Text { text: "统计"; color: mainStack.currentIndex === 3 ? themeManager.primary : themeManager.textSecondary; font.pixelSize: 11; anchors.horizontalCenter: parent.horizontalCenter }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: mainStack.currentIndex = 3
+                    }
+                }
+            }
+        }
+
+        // 主内容堆栈
+        StackLayout {
+            id: mainStack
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            currentIndex: 0
+
+            // --- 页面1: 实时监控 ---
+            Item {
+                id: monitorPage
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 20
+                    spacing: 20
+
+                    // 左侧：视频流区域
+                    ColumnLayout {
+                        Layout.fillHeight: true
+                        Layout.fillWidth: true
+                        spacing: 15
+
+                        // 视频显示框
+                        Rectangle {
+                            id: videoFrame
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            color: themeManager.background
+                            radius: 16
+                            border.color: themeManager.border
+                            border.width: 1
+                            clip: true
+
+                            // 视频源 (Image或VideoOutput)
+                            Image {
+                                id: videoOutputImage // 修正: 小写id开头
+                                anchors.fill: parent
+                                fillMode: Image.PreserveAspectCrop
+                                cache: false
+                                
+                                // 实时刷新定时器
+                                Timer {
+                                    running: isRecognizing
+                                    interval: 33 // ~30fps
+                                    repeat: true
+                                    onTriggered: {
+                                        videoOutputImage.source = ""
+                                        videoOutputImage.source = "image://cameraProvider/frame?" + frameCounter++
+                                    }
+                                }
+                            }
+
+                            // 玻璃拟态覆盖层 - 显示识别信息
+                            Rectangle {
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 60
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: "#CC000000" }
+                                    GradientStop { position: 1.0; color: "transparent" }
+                                }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 20
+                                    anchors.rightMargin: 20
+
+                                    Label {
+                                        text: "实时监控流"
+                                        color: "white"
+                                        font.bold: true
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+
+                                    // 录制指示器
+                                    Row {
+                                        visible: isRecognizing
+                                        spacing: 8
+                                        Rectangle {
+                                            width: 10; height: 10; radius: 5
+                                            color: themeManager.danger
+                                            
+                                            SequentialAnimation on opacity {
+                                                running: isRecognizing
+                                                loops: Animation.Infinite
+                                                NumberAnimation { to: 0.3; duration: 500 }
+                                                NumberAnimation { to: 1.0; duration: 500 }
+                                            }
+                                        }
+                                        Label {
+                                            text: "REC"
+                                            color: themeManager.danger
+                                            font.bold: true
+                                            font.pixelSize: 12
+                                        }
+                                    }
+                                }
+                            }
+
+                            // AI识别框图层
+                            Canvas {
+                                id: detectionOverlay
+                                anchors.fill: parent
+                                onPaint: {
+                                    var ctx = getContext("2d")
+                                    ctx.clearRect(0, 0, width, height)
+                                    ctx.strokeStyle = themeManager.accent
+                                    ctx.lineWidth = 2
+                                    ctx.fillStyle = themeManager.accent
+                                    
+                                    // 示例框
+                                    if(isRecognizing) {
+                                        ctx.beginPath()
+                                        ctx.roundedRect(width/2 - 100, height/2 - 120, 200, 240, 10, 10)
+                                        ctx.stroke()
+                                    }
+                                }
+                            }
+
+                            // 扫描特效
+                            Rectangle {
+                                id: scanEffect
+                                width: parent.width
+                                height: 3
+                                visible: isRecognizing
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0.0; color: "transparent" }
+                                    GradientStop { position: 0.5; color: themeManager.primary }
+                                    GradientStop { position: 1.0; color: "transparent" }
+                                }
+                                
+                                YAnimator on y {
+                                    from: 0
+                                    to: videoFrame.height
+                                    duration: 2500
+                                    running: isRecognizing
+                                    loops: Animation.Infinite
+                                }
+                            }
+
+                            // 未连接状态占位符
+                            Column {
+                                anchors.centerIn: parent
+                                visible: !isRecognizing
+                                spacing: 20
+                                opacity: 0.6
+                                
+                                Label {
+                                    text: ".camera"
+                                    color: themeManager.textSecondary
+                                    font.pixelSize: 48
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                }
+                                Label {
+                                    text: "摄像头未连接"
+                                    color: themeManager.textSecondary
+                                    font.pixelSize: 16
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                }
+                                Rectangle {
+                                    width: 120
+                                    height: 40
+                                    radius: 20
+                                    color: themeManager.primary
+                                    anchors.horizontalCenter: parent.horizontalCenter
+
+                                    Label {
+                                        anchors.centerIn: parent
+                                        text: "启动系统"
+                                        color: "white"
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: isRecognizing = true
+                                    }
+                                }
+                            }
+                        }
+
+                        // 底部控制栏
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 60
+                            color: themeManager.surface
+                            radius: 12
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 20
+                                anchors.rightMargin: 20
+
+                                // 摄像头选择
+                                ComboBox {
+                                    id: cameraSelector
+                                    model: ["USB Camera 0", "IP Camera RTSP", "Video File"]
+                                    Layout.preferredWidth: 180
+                                }
+
+                                Item { Layout.fillWidth: true }
+
+                                // 主控制按钮
+                                Rectangle {
+                                    id: mainControlBtn
+                                    Layout.preferredWidth: 140
+                                    Layout.preferredHeight: 44
+                                    radius: 22
+                                    color: isRecognizing ? themeManager.danger : themeManager.accent
+
+                                    Row {
+                                        anchors.centerIn: parent
+                                        spacing: 8
+                                        Label {
+                                            text: isRecognizing ? "■" : "▶"
+                                            color: "white"
+                                            font.pixelSize: 14
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+                                        Text {
+                                            text: isRecognizing ? "停止识别" : "开始识别"
+                                            color: "white"
+                                            font.bold: true
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: isRecognizing = !isRecognizing
+                                    }
+                                }
+
+                                // 截图按钮
+                                Rectangle {
+                                    width: 40; height: 40; radius: 8
+                                    color: screenshotMouseArea.containsMouse ? themeManager.surfaceVariant : "transparent"
+                                    Label { anchors.centerIn: parent; text: "✂"; color: themeManager.textSecondary; font.pixelSize: 16 }
+                                    MouseArea { id: screenshotMouseArea; anchors.fill: parent; hoverEnabled: true }
+                                }
+
+                                // 录制按钮
+                                Rectangle {
+                                    width: 40; height: 40; radius: 8
+                                    color: recordMouseArea.containsMouse ? themeManager.surfaceVariant : "transparent"
+                                    Label { anchors.centerIn: parent; text: "●"; color: themeManager.danger; font.pixelSize: 16 }
+                                    MouseArea { id: recordMouseArea; anchors.fill: parent; hoverEnabled: true }
+                                }
+                            }
+                        }
+                    }
+
+                    // 右侧：识别结果与信息面板
+                    Rectangle {
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 360
+                        color: themeManager.surface
+                        radius: 16
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 20
+                            spacing: 20
+
+                            // 当前识别结果卡片
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 200
+                                radius: 12
+                                color: themeManager.surfaceVariant
+                                border.color: themeManager.border
+
+                                ColumnLayout {
+                                    anchors.centerIn: parent
+                                    spacing: 10
+
+                                    // 头像占位
+                                    Rectangle {
+                                        width: 80; height: 80; radius: 40
+                                        color: themeManager.background
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        border.color: themeManager.accent
+                                        border.width: 2
+
+                                        Label {
+                                            anchors.centerIn: parent
+                                            text: "☻"
+                                            color: themeManager.textSecondary
+                                            font.pixelSize: 36
+                                        }
+                                    }
+
+                                    Text {
+                                        id: currentNameText
+                                        text: isRecognizing ? "张三" : "--"
+                                        color: themeManager.textPrimary
+                                        font.pixelSize: 24
+                                        font.bold: true
+                                        Layout.alignment: Qt.AlignHCenter
+                                    }
+
+                                    Text {
+                                        id: currentConfidenceText
+                                        text: isRecognizing ? "置信度: 98.5%" : "等待识别..."
+                                        color: themeManager.textSecondary
+                                        font.pixelSize: 14
+                                        Layout.alignment: Qt.AlignHCenter
+                                    }
+
+                                    Text {
+                                        id: currentStatusText
+                                        text: isRecognizing ? "身份已确认" : ""
+                                        color: themeManager.accent
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                        Layout.alignment: Qt.AlignHCenter
+                                    }
+                                }
+                            }
+
+                            // 今日统计卡片
+                            Label {
+                                text: "实时统计"
+                                color: themeManager.textPrimary
+                                font.bold: true
+                                font.pixelSize: 16
+                            }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 2
+                                rowSpacing: 10
+                                columnSpacing: 10
+
+// ========== 识别次数卡片 ==========
+Rectangle {
+    height: 70
+    radius: 10
+    color: themeManager.background
+    Layout.fillWidth: true
+    
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 10
+        
+        // 左侧图标
+        Rectangle {
+            width: 36
+            height: 36
+            radius: 8
+            color: themeManager.primary
+            opacity: 0.15
+            
+            Label {
+                text: "S"
+                color: themeManager.primary
+                anchors.centerIn: parent
+            }
+        }
+        
+        // 右侧文字
+        Column {
+            Layout.fillWidth: true
+            
+            Text {
+                text: "156"
+                color: themeManager.textPrimary
+                font.bold: true
+                font.pixelSize: 18
+            }
+            Text {
+                text: "识别次数"
+                color: themeManager.textSecondary
+                font.pixelSize: 11
+            }
+        }
+    }
+}
+
+// ========== 陌生人卡片 ==========
+Rectangle {
+    height: 70
+    radius: 10
+    color: themeManager.background
+    Layout.fillWidth: true
+    
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 10
+        
+        Rectangle {
+            width: 36
+            height: 36
+            radius: 8
+            color: themeManager.warning
+            opacity: 0.15
+            
+            Label {
+                text: "!"
+                color: themeManager.warning
+                anchors.centerIn: parent
+            }
+        }
+        
+        Column {
+            Layout.fillWidth: true
+            
+            Text {
+                text: "12"
+                color: themeManager.textPrimary
+                font.bold: true
+                font.pixelSize: 18
+            }
+            Text {
+                text: "陌生人"
+                color: themeManager.textSecondary
+                font.pixelSize: 11
+            }
+        }
+    }
+}
+
+// ========== 系统负载卡片 ==========
+Rectangle {
+    height: 70
+    radius: 10
+    color: themeManager.background
+    Layout.fillWidth: true
+    
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 10
+        
+        Rectangle {
+            width: 36
+            height: 36
+            radius: 8
+            color: themeManager.accent
+            opacity: 0.15
+            
+            Label {
+                text: "C"
+                color: themeManager.accent
+                anchors.centerIn: parent
+            }
+        }
+        
+        Column {
+            Layout.fillWidth: true
+            
+            Text {
+                text: "45%"
+                color: themeManager.textPrimary
+                font.bold: true
+                font.pixelSize: 18
+            }
+            Text {
+                text: "系统负载"
+                color: themeManager.textSecondary
+                font.pixelSize: 11
+            }
+        }
+    }
+}
+
+// ========== 内存占用卡片 ==========
+Rectangle {
+    height: 70
+    radius: 10
+    color: themeManager.background
+    Layout.fillWidth: true
+    
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 10
+        
+        Rectangle {
+            width: 36
+            height: 36
+            radius: 8
+            color: themeManager.primary
+            opacity: 0.15
+            
+            Label {
+                text: "M"
+                color: themeManager.primary
+                anchors.centerIn: parent
+            }
+        }
+        
+        Column {
+            Layout.fillWidth: true
+            
+            Text {
+                text: "1.2 GB"
+                color: themeManager.textPrimary
+                font.bold: true
+                font.pixelSize: 18
+            }
+            Text {
+                text: "内存占用"
+                color: themeManager.textSecondary
+                font.pixelSize: 11
+            }
+        }
+    }
+}
+
+                            // 最近识别列表
+                            Label {
+                                text: "最近识别记录"
+                                color: themeManager.textPrimary
+                                font.bold: true
+                                font.pixelSize: 16
+                                Layout.topMargin: 10
+                            }
+
+                            ListView {
+                                id: recentList
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                spacing: 8
+                                model: ListModel {
+                                    ListElement { name: "李四"; time: "14:32:05"; confidence: "99.2%" }
+                                    ListElement { name: "王五"; time: "14:30:12"; confidence: "97.8%" }
+                                    ListElement { name: "Unknown"; time: "14:28:55"; confidence: "--" }
+                                    ListElement { name: "赵六"; time: "14:25:01"; confidence: "96.5%" }
+                                }
+
+                                delegate: Rectangle {
+                                    width: recentList.width
+                                    height: 60
+                                    radius: 8
+                                    color: themeManager.background
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 10
+                                        anchors.rightMargin: 10
+
+                                        Rectangle {
+                                            width: 40; height: 40; radius: 20
+                                            color: themeManager.surfaceVariant
+                                            Label { text: name.charAt(0); color: themeManager.textSecondary; anchors.centerIn: parent }
+                                        }
+
+                                        Column {
+                                            Layout.fillWidth: true
+                                            Text { text: model.name; color: themeManager.textPrimary; font.bold: true }
+                                            Text { text: model.time; color: themeManager.textSecondary; font.pixelSize: 11 }
+                                        }
+
+                                        Text {
+                                            text: model.confidence
+                                            color: model.name === "Unknown" ? themeManager.danger : themeManager.accent
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- 页面2: 成员管理 ---
+            Item {
+                id: memberPage
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 30
+                    spacing: 30
+
+                    // 左侧：成员列表
+                    Rectangle {
+                        Layout.fillHeight: true
+                        Layout.fillWidth: true
+                        color: themeManager.surface
+                        radius: 16
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 20
+                            spacing: 15
+
+                            // 搜索栏
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 15
+
+                                TextField {
+                                    id: searchField
+                                    Layout.fillWidth: true
+                                    placeholderText: "搜索成员姓名或ID..."
+                                    background: Rectangle {
+                                        color: themeManager.background
+                                        radius: 8
+                                        border.color: themeManager.border
+                                    }
+                                    color: themeManager.textPrimary
+                                }
+
+                                Rectangle {
+                                    width: 110
+                                    height: 40
+                                    radius: 8
+                                    color: themeManager.primary
+                                    Row {
+                                        anchors.centerIn: parent
+                                        spacing: 5
+                                        Label { text: "+"; color: "white"; font.bold: true }
+                                        Text { text: "添加成员"; color: "white"; anchors.verticalCenter: parent.verticalCenter }
+                                    }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor }
+                                }
+                            }
+
+                            // 表格头
+                            Rectangle {
+                                Layout.fillWidth: true
+                                height: 40
+                                color: themeManager.surfaceVariant
+                                radius: 8
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 15
+                                    anchors.rightMargin: 15
+                                    
+                                    Text { text: "姓名"; color: themeManager.textSecondary; font.bold: true; Layout.preferredWidth: 120 }
+                                    Text { text: "ID"; color: themeManager.textSecondary; font.bold: true; Layout.preferredWidth: 100 }
+                                    Text { text: "部门"; color: themeManager.textSecondary; font.bold: true; Layout.fillWidth: true }
+                                    Text { text: "注册时间"; color: themeManager.textSecondary; font.bold: true; Layout.preferredWidth: 150 }
+                                    Text { text: "操作"; color: themeManager.textSecondary; font.bold: true; Layout.preferredWidth: 120 }
+                                }
+                            }
+
+                            // 成员列表视图
+                            ListView {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                spacing: 5
+                                model: 20
+                                
+                                delegate: Rectangle {
+                                    width: parent.width
+                                    height: 50
+                                    radius: 8
+                                    color: index % 2 === 0 ? themeManager.background : themeManager.surfaceVariant
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 15
+                                        anchors.rightMargin: 15
+                                        
+                                        Text { text: "用户 " + (index + 1); color: themeManager.textPrimary; Layout.preferredWidth: 120 }
+                                        Text { text: "ID-" + (1000 + index); color: themeManager.textSecondary; Layout.preferredWidth: 100 }
+                                        Text { text: "研发部"; color: themeManager.textSecondary; Layout.fillWidth: true }
+                                        Text { text: "2023-0" + (index % 9 + 1) + "-15"; color: themeManager.textSecondary; Layout.preferredWidth: 150 }
+                                        
+                                        Row {
+                                            spacing: 10
+                                            Layout.preferredWidth: 120
+                                            Rectangle { width: 28; height: 28; radius: 4; color: "transparent"; Label { text: "✎"; color: themeManager.textSecondary; anchors.centerIn: parent } }
+                                            Rectangle { width: 28; height: 28; radius: 4; color: "transparent"; Label { text: "✿"; color: themeManager.accent; anchors.centerIn: parent } }
+                                            Rectangle { width: 28; height: 28; radius: 4; color: "transparent"; Label { text: "✖"; color: themeManager.danger; anchors.centerIn: parent } }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 分页控件
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.topMargin: 10
+                                
+                                Text { text: "共 156 条记录"; color: themeManager.textSecondary }
+                                Item { Layout.fillWidth: true }
+                                
+                                Repeater {
+                                    model: 5
+                                    Rectangle {
+                                        width: 30; height: 30; radius: 6
+                                        color: index === 0 ? themeManager.primary : themeManager.background
+                                        Text { 
+                                            text: index + 1
+                                            anchors.centerIn: parent
+                                            color: index === 0 ? "white" : themeManager.textSecondary
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 右侧：人脸录入面板
+                    Rectangle {
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 320
+                        color: themeManager.surface
+                        radius: 16
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 20
+                            spacing: 20
+
+                            Text { text: "快速录入"; color: themeManager.textPrimary; font.bold: true; font.pixelSize: 16 }
+
+                            // 人脸录入预览区
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 200
+                                radius: 12
+                                color: themeManager.background
+                                border.color: themeManager.border
+                                border.width: 2
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: "点击开启摄像头"
+                                    color: themeManager.textSecondary
+                                }
+                            }
+
+                            // 录入表单
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+                                
+                                // ========== 姓名输入 ==========
+ColumnLayout {
+    spacing: 6
+    Layout.fillWidth: true
+    
+    Text {
+        text: "姓名"
+        color: themeManager.textSecondary
+        font.pixelSize: 12
+    }
+    
+    TextField {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 40
+        placeholderText: "请输入姓名"
+        color: themeManager.textPrimary
+        
+        background: Rectangle {
+            color: themeManager.background
+            radius: 6
+            border.color: themeManager.border
+        }
+    }
+}
+
+// ========== 工号输入 ==========
+ColumnLayout {
+    spacing: 6
+    Layout.fillWidth: true
+    
+    Text {
+        text: "工号"
+        color: themeManager.textSecondary
+        font.pixelSize: 12
+    }
+    
+    TextField {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 40
+        placeholderText: "请输入工号"
+        color: themeManager.textPrimary
+        
+        background: Rectangle {
+            color: themeManager.background
+            radius: 6
+            border.color: themeManager.border
+        }
+    }
+}
+
+// ========== 部门输入 ==========
+ColumnLayout {
+    spacing: 6
+    Layout.fillWidth: true
+    
+    Text {
+        text: "部门"
+        color: themeManager.textSecondary
+        font.pixelSize: 12
+    }
+    
+    TextField {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 40
+        placeholderText: "请选择部门"
+        color: themeManager.textPrimary
+        
+        background: Rectangle {
+            color: themeManager.background
+            radius: 6
+            border.color: themeManager.border
+        }
+    }
+}
+
+                            Item { Layout.fillHeight: true }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 45
+                                radius: 8
+                                color: themeManager.accent
+                                Label { text: "确认录入"; color: "white"; anchors.centerIn: parent; font.bold: true }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- 页面3: 系统日志 ---
+            Item {
+                id: logPage
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 30
+                    spacing: 20
+
+                    // 过滤栏
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 15
+
+                        Text { text: "系统日志"; color: themeManager.textPrimary; font.bold: true; font.pixelSize: 18 }
+                        Item { Layout.fillWidth: true }
+                        
+                        ComboBox {
+                            model: ["全部类型", "识别日志", "系统警告", "错误日志"]
+                            Layout.preferredWidth: 150
+                        }
+                        Rectangle {
+                            width: 90; height: 35; radius: 6; color: themeManager.background; border.color: themeManager.border
+                            Label { text: "导出日志"; color: themeManager.textPrimary; anchors.centerIn: parent }
+                            MouseArea { anchors.fill: parent }
+                        }
+                    }
+
+                    // 日志列表
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        color: themeManager.surface
+                        radius: 12
+
+                        ListView {
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            clip: true
+                            model: 50
+                            spacing: 0
+                            
+                            delegate: Rectangle {
+                                width: parent.width
+                                height: 45
+                                color: index % 2 === 0 ? themeManager.surface : themeManager.surfaceVariant
+                                
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 20
+                                    anchors.rightMargin: 20
+                                    
+                                    Text { 
+                                        text: "2023-10-27 14:3" + index
+                                        color: themeManager.textSecondary
+                                        font.family: "Consolas"
+                                        Layout.preferredWidth: 150
+                                    }
+                                    
+                                    Rectangle {
+                                        width: 6; height: 6; radius: 3
+                                        color: index % 5 === 0 ? themeManager.danger : (index % 3 === 0 ? themeManager.warning : themeManager.accent)
+                                    }
+
+                                    Text { 
+                                        text: index % 5 === 0 ? "[ERROR]" : (index % 3 === 0 ? "[WARN]" : "[INFO]")
+                                        color: index % 5 === 0 ? themeManager.danger : (index % 3 === 0 ? themeManager.warning : themeManager.primary)
+                                        font.bold: true
+                                        Layout.preferredWidth: 70
+                                    }
+
+                                    Text { 
+                                        text: "用户 ID-" + (1000 + index) + " 识别成功，置信度 98." + index + "%。"
+                                        color: themeManager.textPrimary
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- 页面4: 数据统计 ---
+            Item {
+                id: statsPage
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 30
+                    spacing: 25
+
+                    Text { text: "数据统计与分析"; color: themeManager.textPrimary; font.bold: true; font.pixelSize: 18 }
+
+                    // 图表区域
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 20
+
+                        // 柱状图
+                        Rectangle {
+                            Layout.fillHeight: true
+                            Layout.fillWidth: true
+                            color: themeManager.surface
+                            radius: 16
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 20
+                                Text { text: "每日识别趋势"; color: themeManager.textPrimary; font.bold: true }
+                                
+                                Canvas {
+                                    id: barChart
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    onPaint: {
+                                        var ctx = getContext("2d")
+                                        ctx.clearRect(0, 0, width, height)
+                                        var barWidth = 30
+                                        var gap = 20
+                                        var startX = 60
+                                        
+                                        for(var i=0; i<7; i++) {
+                                            var h = Math.random() * height * 0.8 + 20
+                                            var x = startX + i * (barWidth + gap)
+                                            ctx.fillStyle = themeManager.primary
+                                            ctx.beginPath()
+                                            ctx.roundedRect(x, height - h - 40, barWidth, h, 4, 4)
+                                            ctx.fill()
+                                            ctx.fillStyle = themeManager.textSecondary
+                                            ctx.fillText("周" + (i+1), x + 5, height - 10)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 饼图
+                        Rectangle {
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: 350
+                            color: themeManager.surface
+                            radius: 16
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 20
+                                Text { text: "部门识别分布"; color: themeManager.textPrimary; font.bold: true }
+                                
+                                Canvas {
+                                    id: pieChart
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    onPaint: {
+                                        var ctx = getContext("2d")
+                                        var centerX = width / 2
+                                        var centerY = height / 2 - 20
+                                        var radius = 100
+                                        var data = [30, 25, 20, 15, 10]
+                                        var colors = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6"]
+                                        var startAngle = 0
+                                        
+                                        data.forEach(function(value, i) {
+                                            var sliceAngle = (value / 100) * 2 * Math.PI
+                                            ctx.fillStyle = colors[i]
+                                            ctx.beginPath()
+                                            ctx.moveTo(centerX, centerY)
+                                            ctx.arc(centerX, centerY, radius, startAngle, startAngle + sliceAngle)
+                                            ctx.closePath()
+                                            ctx.fill()
+                                            startAngle += sliceAngle
+                                        })
+                                    }
+                                }
+                                
+                                // 图例
+                                Grid {
+                                    columns: 2
+                                    spacing: 10
+                                    Layout.alignment: Qt.AlignHCenter
+                                    Repeater {
+                                        model: ["研发部", "市场部", "运营部", "人事部", "其他"]
+                                        Row {
+                                            spacing: 5
+                                            Rectangle { width: 10; height: 10; radius: 2; color: themeManager.primary }
+                                            Text { text: modelData; color: themeManager.textSecondary; font.pixelSize: 12 }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 右侧滑出设置面板
+    Drawer {
+        id: settingsPanel
+        width: 380
+        height: mainWindow.height
+        edge: Qt.RightEdge
+        background: Rectangle {
+            color: themeManager.surface
+            Rectangle {
+                anchors.left: parent.left
+                width: 1
+                height: parent.height
+                color: themeManager.border
+            }
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 25
+            spacing: 25
+
+            Text { text: "系统设置"; color: themeManager.textPrimary; font.bold: true; font.pixelSize: 18 }
+
+            // 设置项分组
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 15
+                
+                Text { text: "识别设置"; color: themeManager.textSecondary; font.bold: true }
+                
+     Rectangle {
+    height: 45
+    Layout.fillWidth: true
+    color: themeManager.surfaceVariant
+    radius: 8
+    
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 15
+        anchors.rightMargin: 15
+        
+        Text {
+            text: "识别阈值"
+            color: themeManager.textPrimary
+        }
+        
+        Item {
+            Layout.fillWidth: true
+        }
+        
+        Text {
+            text: "0.85"
+            color: themeManager.textSecondary
+        }
+    }
+}
+
+Rectangle {
+    height: 45
+    Layout.fillWidth: true
+    color: themeManager.surfaceVariant
+    radius: 8
+    
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 15
+        anchors.rightMargin: 15
+        
+        Text {
+            text: "帧间隔"
+            color: themeManager.textPrimary
+        }
+        
+        Item {
+            Layout.fillWidth: true
+        }
+        
+        Text {
+            text: "3 帧"
+            color: themeManager.textSecondary
+        }
+    }
+}
+
+Rectangle {
+    height: 45
+    Layout.fillWidth: true
+    color: themeManager.surfaceVariant
+    radius: 8
+    
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 15
+        anchors.rightMargin: 15
+        
+        Text {
+            text: "自动告警"
+            color: themeManager.textPrimary
+        }
+        
+        Item {
+            Layout.fillWidth: true
+        }
+        
+        Switch {
+            checked: true
+        }
+    }
+}
+
+// ========== 显示设置区域 ==========
+ColumnLayout {
+    Layout.fillWidth: true
+    spacing: 15
+    
+    Text {
+        text: "显示设置"
+        color: themeManager.textSecondary
+        font.bold: true
+    }
+    
+    Rectangle {
+        height: 45
+        Layout.fillWidth: true
+        color: themeManager.surfaceVariant
+        radius: 8
+        
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 15
+            anchors.rightMargin: 15
+            
+            Text {
+                text: "显示识别框"
+                color: themeManager.textPrimary
+            }
+            
+            Item {
+                Layout.fillWidth: true
+            }
+            
+            Switch {
+                checked: true
+            }
+        }
+    }
+    
+    Rectangle {
+        height: 45
+        Layout.fillWidth: true
+        color: themeManager.surfaceVariant
+        radius: 8
+        
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 15
+            anchors.rightMargin: 15
+            
+            Text {
+                text: "显示置信度"
+                color: themeManager.textPrimary
+            }
+            
+            Item {
+                Layout.fillWidth: true
+            }
+            
+            Switch {
+                checked: true
+            }
+        }
+    }
+    
+    Rectangle {
+        height: 45
+        Layout.fillWidth: true
+        color: themeManager.surfaceVariant
+        radius: 8
+        
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 15
+            anchors.rightMargin: 15
+            
+            Text {
+                text: "扫描特效"
+                color: themeManager.textPrimary
+            }
+            
+            Item {
+                Layout.fillWidth: true
+            }
+            
+            Switch {
+                checked: false
+            }
+        }
+    }
+}
+
+            Item { Layout.fillHeight: true }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 45
+                radius: 8
+                color: themeManager.primary
+                Label { text: "保存设置"; color: "white"; anchors.centerIn: parent; font.bold: true }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor }
+            }
+        }
+    }
+}
+}
+}

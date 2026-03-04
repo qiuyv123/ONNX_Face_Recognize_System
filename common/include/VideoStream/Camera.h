@@ -15,7 +15,6 @@ public:
 
   bool check_status();
 
-private:
   std::string ip;
   std::string location;
   bool status;

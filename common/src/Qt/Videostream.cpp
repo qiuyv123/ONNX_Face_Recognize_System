@@ -1,73 +1,72 @@
 #include "FaceRecoBackend.h"
 
-void FaceRecoBackend::Camera_with_SCRFD() {
+void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
 
-  // 尝试索引 0 (如果你是笔记本)
-  cv::VideoCapture cap(1);
-  cap.set(cv::CAP_PROP_FRAME_WIDTH, 640);
-  cap.set(cv::CAP_PROP_FRAME_HEIGHT, 480);
+  ModelRunner::Init();
 
-  if (!cap.isOpened()) {
-    qDebug() << "摄像头打开失败！";
-    return;
-  }
+  std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
-  cv::Mat frame;
-  while (true) {
-    // A. 读取一帧
-    cap >> frame;
+  std::function<void(ThreadCapture *)> frameinference = [](ThreadCapture *ptr) {
+    while (ptr->_running) {
 
-    if (frame.empty()) {
-      spdlog::warn("⚠️ Frame is empty. Skipping...");
-      continue;
+      if (!ptr->_running)
+        break;
+
+      ModelRunner::FrameInference(ptr);
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
 
-    // B. SCRFD 推理 (核心逻辑)
-    // 这一步是同步阻塞的，必须等结果出来才会往下走
-    auto start = std::chrono::high_resolution_clock::now();
+    spdlog::info("FrameInference thread loop exited.");
+  };
 
-    std::vector<SCRFD::FaceInfo> faces = ModelRunner::SCRFD_get_face(frame);
+  std::function<void(ThreadCapture *)> featureinference =
+      [](ThreadCapture *ptr) {
+        while (ptr->_running) {
 
-    auto end = std::chrono::high_resolution_clock::now();
-    double latency =
-        std::chrono::duration<double, std::milli>(end - start).count();
+          if (!ptr->_running)
+            break;
 
-    // C. 绘制结果
-    for (const auto &face : faces) {
-      // 1. 画框 (绿色)
-      cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
+          ModelRunner::FeatureInference(ptr);
+          std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
 
-      // 2. 画置信度 (红色文字)
-      std::string score_text = cv::format("%.2f", face.score);
-      cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
-                  cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
+        spdlog::info("FeatureInference thread loop exited.");
+      };
+
+  std::unique_ptr<ThreadCapture> smart_cap(cap);
+  Thread_pool pool(smart_cap);
+  pool.creat_pool(smart_cap, frameinference, featureinference);
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  while (_isRunning && cap->_running) {
+    cv::Mat frame;
+
+    // 尝试获取图像，拿不到就等下一波，不要死锁
+    if (cap->_display_queue.try_pop(frame)) {
+      if (frame.empty()) {
+        spdlog::warn("拿到空帧，跳过...");
+        continue;
+      }
+
+      cv::cvtColor(frame, frame, cv::COLOR_BGR2RGB);
+
+      // --- 构造 QImage ---
+      QImage img((const unsigned char *)frame.data, frame.cols, frame.rows,
+                 frame.step, QImage::Format_RGB888);
+
+      _provider->updateImage(img.copy());
+
+      emit frameReady();
+
+      static int count = 0;
+      if (count++ % 30 == 0) {
+        qDebug() << "正在发送第" << count << "帧...";
+      }
+    } else {
+      // 如果队列空了，稍微睡一下，防止 CPU 100% 占用
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
-
-    // D. 显示性能信息
-    std::string debug_info =
-        cv::format("FPS: %.1f | Faces: %d | Latency: %.1f ms",
-                   1000.0 / (latency + 1e-5), // 粗略估算FPS
-                   (int)faces.size(), latency);
-    cv::putText(frame, debug_info, cv::Point(10, 30), cv::FONT_HERSHEY_SIMPLEX,
-                0.7, cv::Scalar(255, 255, 0), 2);
-
-    // --- 转换颜色 (OpenCV BGR -> Qt RGB) ---
-    cv::cvtColor(frame, frame, cv::COLOR_BGR2RGB);
-
-    // --- 构造 QImage ---
-    QImage img((const unsigned char *)frame.data, frame.cols, frame.rows,
-               frame.step, QImage::Format_RGB888);
-
-    // --- 更新图片 ---
-    m_provider->updateImage(img.copy());
-
-    // 打印一下，证明还在跑 (每30帧打一次，防止刷屏)
-    static int count = 0;
-    if (count++ % 30 == 0)
-      qDebug() << "正在发送第" << count << "帧...";
-
-    std::this_thread::sleep_for(std::chrono::milliseconds(30));
   }
+
   qDebug() << "循环结束，释放摄像头";
-  cap.release();
 }

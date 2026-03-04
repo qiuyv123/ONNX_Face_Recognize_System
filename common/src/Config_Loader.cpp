@@ -28,6 +28,9 @@ std::vector<Camera> ConfigLoader::yaml_camera_praser(std::string yaml_path) {
       cameras_list.emplace_back(Camera(id, name, ip, location, status));
     }
 
+    spdlog::info("ConfigLoader : success prase {} Camera from "
+                 "yaml",
+                 cameras_list.size());
     return cameras_list;
   } else {
     throw std::runtime_error("Fail to prase config or Format error!");

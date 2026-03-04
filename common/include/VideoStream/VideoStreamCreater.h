@@ -157,7 +157,7 @@ public:
 
   cv::Mat _frame;
 
-  Camera &_camera;
+  Camera _camera;
 
   cv::VideoCapture _cap;
 
@@ -190,10 +190,16 @@ public:
     }
   }
 
+  Thread_pool(std::unique_ptr<ThreadCapture> &thread) {}
+
   void creat_pool(std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
                   std::function<void(ThreadCapture *)> logic_func);
 
   void creat_pool(std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
+                  std::function<void(ThreadCapture *)> frame_func,
+                  std::function<void(ThreadCapture *)> extract_func);
+
+  void creat_pool(std::unique_ptr<ThreadCapture> &thread,
                   std::function<void(ThreadCapture *)> frame_func,
                   std::function<void(ThreadCapture *)> extract_func);
 

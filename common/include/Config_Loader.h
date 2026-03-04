@@ -25,8 +25,8 @@ struct ModelInfo {
 
 class ConfigLoader {
 public:
-  std::vector<Camera> yaml_camera_praser(std::string yaml_path);
-  std::map<std::string, std::map<int, ModelInfo>>
+  static std::vector<Camera> yaml_camera_praser(std::string yaml_path);
+  static std::map<std::string, std::map<int, ModelInfo>>
   yaml_model_praser(std::string yaml_path);
 };
 

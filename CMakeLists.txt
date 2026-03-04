@@ -102,6 +102,7 @@ qt_add_qml_module(appFace_reco
      "common/qml/Main.qml"
      "common/qml/components/NavButton.qml"
      "common/qml/components/VideoMonitor.qml"
+     "common/qml/components/Selector.qml"
 )
 
 # --- 6. 链接可执行文件 ---
@@ -118,7 +119,7 @@ target_link_libraries(appFace_reco PRIVATE
 # --- 7. 安装与收尾 ---
 # Windows 下通常不需要复杂的 Bundle 设置，除非你要发布到商店
 if(WIN32)
-    set_target_properties(appFace_reco PROPERTIES WIN32_EXECUTABLE TRUE)
+   # set_target_properties(appFace_reco PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
 
 install(TARGETS appFace_reco
