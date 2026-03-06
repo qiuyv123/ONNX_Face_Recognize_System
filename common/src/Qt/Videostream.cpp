@@ -70,3 +70,5 @@ void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
 
   qDebug() << "循环结束，释放摄像头";
 }
+
+void FaceRecoBackend::Stream_Normalcamera() {}

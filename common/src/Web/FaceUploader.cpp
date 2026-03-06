@@ -66,19 +66,21 @@ bool FaceUploader::send_request(const std::string &endpoint,
     headers.emplace("Authorization", "Bearer " + _auth_token);
   }
 
-  auto res = _client->Post(url.c_str(), headers, body, "application/json");
+  auto _response_json =
+      _client->Post(url.c_str(), headers, body, "application/json");
 
-  if (!res) {
-    spdlog::error("Request failed: {}", to_string(res.error()));
+  if (!_response_json) {
+    spdlog::error("Request failed: {}", to_string(_response_json.error()));
     return false;
   }
 
   // 处理响应
-  if (res->status >= 200 && res->status < 300) {
-    spdlog::debug("Upload success: {} {}", res->status, url);
+  if (_response_json->status >= 200 && _response_json->status < 300) {
+    spdlog::debug("Upload success: {} {}", _response_json->status, url);
     return true;
   } else {
-    spdlog::warn("Upload failed: {} {} - {}", res->status, url, res->body);
+    spdlog::warn("Upload failed: {} {} - {}", _response_json->status, url,
+                 _response_json->body);
     return false;
   }
 }
@@ -96,9 +98,8 @@ bool FaceUploader::is_client_available() const { return _client != nullptr; }
 bool FaceUploader::upload_single(const FaceVector &face) {
   auto json_payload = face_to_json(face);
 
-  return execute_with_retry([this, json_payload]() {
-    return send_request("/faces/upload", json_payload);
-  });
+  return execute_with_retry(
+      [this, json_payload]() { return send_request("/users/", json_payload); });
 }
 
 void FaceUploader::set_auth_token(const std::string &token) {
@@ -111,7 +112,7 @@ nlohmann::json FaceUploader::face_to_json(const FaceVector &face) {
   return nlohmann::json{
       {"user_id", face._id}, // 如果无法访问私有成员，需要修改结构体或添加友元
       {"name", face._name},
-      {"feature_vector", face.feature_vector},
+      {"face_vector", face.feature_vector},
       {"upload_time",
        std::chrono::system_clock::to_time_t(std::chrono::system_clock::now())}};
 }
@@ -124,6 +125,7 @@ std::string FaceUploader::build_full_url(const std::string &endpoint) {
 
 std::vector<FaceVector>
 FaceUploader::json_to_faces(const nlohmann::json &json_faces) {
+
   std::vector<FaceVector> faces;
   for (const auto &item : json_faces) {
     FaceVector face;
@@ -132,4 +134,29 @@ FaceUploader::json_to_faces(const nlohmann::json &json_faces) {
     faces.push_back(face);
   }
   return faces;
+}
+
+bool FaceUploader::accept_client_result(ThreadCapture *cap) {
+  cap->_feature_queue.try_pop(check_who.feature_vector);
+
+  auto check_request_json = face_to_json(check_who);
+
+  bool ruquest_status = execute_with_retry([this, check_request_json]() {
+    return send_request("/check", check_request_json);
+  });
+
+  try {
+    if (ruquest_status) {
+      int user_id = _response_json["user_id"];
+      std::string name = _response_json["name"];
+
+      spdlog::info("FaceUploader: Recognize success! id : {}, name : {}",
+                   user_id, name);
+      return true;
+    }
+  } catch (nlohmann::json::parse_error &e) {
+
+    spdlog::error("FaceUploader: Failed to parse the json!");
+    return false;
+  }
 }

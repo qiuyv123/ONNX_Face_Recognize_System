@@ -12,7 +12,7 @@
 TEST(Web, http_post) {
 
   // 1. 创建客户端对象，目标是本机的 5000 端口
-  httplib::Client cli("http://localhost:5000");
+  httplib::Client cli("http://localhost:8000");
 
   // 2. 准备要发送的 JSON 字符串 (这里手动拼一个简单的，后续你可以用
   // nlohmann/json 库)
@@ -36,7 +36,7 @@ TEST(Web, http_post) {
 
 TEST(Web, Face_post) {
   cv::Mat img = cv::imread("D:/A_Qtprogram/Face_reco/test/picture/1.jpg");
-
+  ModelRunner::Init();
   std::vector<SCRFD::FaceInfo> faceinfo = ModelRunner::SCRFD_get_face(img);
 
   FaceVector facevector =
@@ -44,7 +44,26 @@ TEST(Web, Face_post) {
 
   FaceUploader uploader;
 
-  uploader.configure("127.0.0.1", 5000, "", false);
+  uploader.configure("localhost", 8000, "", false);
+
+  if (uploader.upload_single(facevector)) {
+    spdlog::info("Upload success");
+  } else {
+    spdlog::error("Upload failed");
+  }
+}
+
+TEST(Web, _post) {
+  cv::Mat img = cv::imread("D:/A_Qtprogram/Face_reco/test/picture/1.jpg");
+  ModelRunner::Init();
+  std::vector<SCRFD::FaceInfo> faceinfo = ModelRunner::SCRFD_get_face(img);
+
+  FaceVector facevector =
+      ModelRunner::ExtractUserFeature(img, 1, "qiuyv", faceinfo[0]);
+
+  FaceUploader uploader;
+
+  uploader.configure("localhost", 8000, "", false);
 
   if (uploader.upload_single(facevector)) {
     spdlog::info("Upload success");

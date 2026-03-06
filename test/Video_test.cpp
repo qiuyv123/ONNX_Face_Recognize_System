@@ -1,6 +1,7 @@
 
 #include "Camera.h"
 #include "Config_Loader.h"
+#include "FaceUploader.h"
 #include "Inference.h"
 #include "VideoStreamCreater.h"
 #include "opencv2/imgcodecs.hpp"
@@ -136,8 +137,8 @@ TEST(ThreadTest, inference) {
         continue;
       }
 
-      spdlog::info("Success get frame from Camera {}", cap->_camera.name);
-      spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
+      // spdlog::info("Success get frame from Camera {}", cap->_camera.name);
+      // spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
 
       // 执行推理
       std::vector<SCRFD::FaceInfo> faces = ModelRunner::SCRFD_get_face(frame);
@@ -259,7 +260,16 @@ TEST(ThreadTest, Run_Inference) {
             break;
 
           ModelRunner::FeatureInference(ptr);
-          std::this_thread::sleep_for(std::chrono::milliseconds(50));
+          FaceUploader uploader;
+
+          uploader.configure("localhost", 8000, "", false);
+
+          if (uploader.accept_client_result(ptr)) {
+            spdlog::info("Upload success");
+          } else {
+            spdlog::error("Upload failed");
+          }
+          std::this_thread::sleep_for(std::chrono::milliseconds(300));
         }
 
         spdlog::info("Inference thread loop exited.");

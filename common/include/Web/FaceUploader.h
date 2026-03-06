@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Inference.h"
+#include "VideoStreamCreater.h"
 #include "httplib.h"
 
 #include <nlohmann/json.hpp>
@@ -22,6 +23,8 @@ public:
 
   bool upload_single(const FaceVector &face);
 
+  bool accept_client_result(ThreadCapture *cap);
+
   bool execute_with_retry(std::function<bool()> operation);
   bool send_request(const std::string &endpoint, const nlohmann::json &payload);
 
@@ -39,6 +42,9 @@ private:
   std::string _base_path;
   bool _use_https;
   std::string _auth_token;
+
+  FaceVector check_who;
+  nlohmann::json _response_json;
 
   int _max_retry_times;
   int _retry_interval_ms;

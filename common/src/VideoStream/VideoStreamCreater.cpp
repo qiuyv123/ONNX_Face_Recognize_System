@@ -32,7 +32,7 @@ void ThreadCapture::renew_frame() {
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
       continue;
     } else {
-      spdlog::info("The frame size {} x {}", _frame.cols, _frame.rows);
+      // spdlog::info("The frame size {} x {}", _frame.cols, _frame.rows);
       this->_frame_queue.push(_frame);
     }
   }

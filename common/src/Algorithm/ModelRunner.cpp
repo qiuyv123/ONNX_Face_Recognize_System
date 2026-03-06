@@ -57,7 +57,7 @@ bool ModelRunner::liveness_detect(cv::Mat &frame, float Expectedscore) {
 
   MiniFASNetV2::Liveness_result result = _minifast->Postprocess(output_tensor);
 
-  spdlog::info("the score is {}", result.score);
+  // spdlog::info("the score is {}", result.score);
 
   if (result.score > Expectedscore)
     return true;
@@ -165,7 +165,7 @@ void ModelRunner::StartInference(ThreadCapture *cap) {
     return;
   }
 
-  spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
+  // spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
 
   std::vector<SCRFD::FaceInfo> faces = SCRFD_get_face(frame);
 
@@ -198,7 +198,7 @@ void ModelRunner::FrameInference(ThreadCapture *cap) {
     return;
   }
 
-  spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
+  // spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
 
   std::vector<SCRFD::FaceInfo> faces = SCRFD_get_face(frame);
 

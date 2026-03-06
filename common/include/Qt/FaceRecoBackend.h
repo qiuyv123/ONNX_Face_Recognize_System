@@ -42,7 +42,8 @@ class FaceRecoBackend : public QObject {
   Q_OBJECT
 
 signals:
-  void frameReady();
+  void frameReady();  // 跑推理模型相机信号
+  void cameraReady(); // 普通相机信号
 
   // 必须加上这个宏，才能使用信号槽
 public:

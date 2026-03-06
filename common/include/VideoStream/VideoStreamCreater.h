@@ -38,8 +38,8 @@ public:
     std::unique_lock<std::mutex> lock(_mutex);
 
     if (_queue.size() >= _max_size) {
-      spdlog::warn("QueueWithLock: {} Queue is full, waiting for space...",
-                   type_name<T>());
+      // spdlog::warn("QueueWithLock: {} Queue is full, waiting for space...",
+      //  type_name<T>());
     }
 
     // 【关键点】：如果队列已满，这里会卡住，直到有消费者腾出空位
@@ -72,7 +72,7 @@ public:
     _queue.pop();
 
     _not_full.notify_one();
-    spdlog::info("Success to get frame form queue!");
+    // spdlog::info("Success to get frame form queue!");
     return true;
   }
 
