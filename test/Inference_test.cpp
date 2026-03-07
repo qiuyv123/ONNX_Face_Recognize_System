@@ -43,29 +43,36 @@ TEST(InferenceTest, SCRFDTest) {
 }
 
 TEST(InferenceTest, LivenessTest) {
-  std::string test_picture_path =
-      "D:/A_Qtprogram/Face_reco/test/picture/IMG_202404018690_389x566.jpg";
 
-  cv::Mat frame = cv::imread(test_picture_path);
+  cv::Mat frame;
 
-  std::string model_path =
-      "D:/A_Qtprogram/Face_reco/models/2.7_80x80_MiniFASNetV2.onnx";
-  ASSERT_TRUE(fs::exists(model_path)) << "模型文件不存在: " << model_path;
+  cv::VideoCapture stream(1);
+
+  std::string model_path = "D:/A_Qtprogram/Face_reco/models/buffalo_s/"
+                           "2.7_80x80_MiniFASNetV2.onnx";
 
   MiniFASNetV2 minifast("liveness_det", model_path);
 
-  std::vector<Ort::Value> output_tensor = minifast.RunInference(frame);
+  while (1) {
+    stream.read(frame);
 
-  MiniFASNetV2::Liveness_result result = minifast.Postprocess(output_tensor);
-  cv::Point org(50, 50);
+    std::vector<Ort::Value> output_tensor = minifast.RunInference(frame);
 
-  std::string text = "Score: " + std::to_string(result.score).substr(0, 4);
+    MiniFASNetV2::Liveness_result result = minifast.Postprocess(output_tensor);
+    cv::Point org(50, 50);
 
-  cv::putText(frame, text, org, cv::FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2);
+    std::string text = "Score: " + std::to_string(result.score).substr(0, 4);
 
-  cv::namedWindow("MiniFASTNetV2 result", cv::WINDOW_AUTOSIZE);
-  cv::imshow("MiniFASTNetV2 result", frame);
-  cv::waitKey(0);
+    cv::putText(frame, text, org, cv::FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2);
+
+    cv::imshow("Sanity Check - SCRFD", frame);
+
+    // F. 按键退出 (等待 1ms)
+    if (cv::waitKey(1) == 27) { // ESC 键
+      spdlog::info("User requested exit.");
+      break;
+    }
+  }
 }
 
 /*TEST(InferenceTest, FeaturesTest) {
@@ -219,9 +226,7 @@ TEST(YAMLTest, ShowModel) {
 }
 
 TEST(SanityCheck, SingleThread_SCRFD_Test) {
-  // ---------------------------------------------------------
-  // 1. 硬件配置 (最容易出错的地方)
-  // ---------------------------------------------------------
+  ModelRunner::Init();
   int camera_index = 1;
   cv::VideoCapture cap(camera_index);
 

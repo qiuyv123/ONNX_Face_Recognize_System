@@ -83,7 +83,7 @@ ModelRunner::get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face) {
 std::vector<float> ModelRunner::w600k_get_feature(cv::Mat frame,
                                                   SCRFD::FaceInfo face) {
 
-  spdlog::info("ModelRunner : Start get Feature!");
+  // spdlog::info("ModelRunner : Start get Feature!");
   cv::Mat aligned_face = _w600k->AlignFace(frame(face.rect), face.landmarks,
                                            refer_points.align_reference_point);
 
@@ -202,7 +202,13 @@ void ModelRunner::FrameInference(ThreadCapture *cap) {
 
   std::vector<SCRFD::FaceInfo> faces = SCRFD_get_face(frame);
 
-  bool is_real_person = liveness_detect(frame, 0.5);
+  bool is_real_person = liveness_detect(frame, 0.7);
+  std::string liveness_result;
+  if (is_real_person) {
+    liveness_result = "YES";
+  } else {
+    liveness_result = "NO";
+  }
 
   if (is_real_person) {
     for (const auto &face : faces) {
@@ -226,7 +232,12 @@ void ModelRunner::FrameInference(ThreadCapture *cap) {
 
       // 2. 画置信度 (红色文字)
       std::string score_text = cv::format("%.2f", face.score);
+
       cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
+                  cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
+
+      cv::putText(frame, liveness_result,
+                  cv::Point(face.rect.x + 50, face.rect.y - 5),
                   cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
 
       if (!cap->_faceinfo_queue.try_push(info)) {
@@ -253,9 +264,9 @@ void ModelRunner::FeatureInference(ThreadCapture *cap) {
       spdlog::warn("ModelRunner:Feature queue full, drop frame");
     }
 
-    spdlog::info("ModelRunner: Success get feature from Camera {}!",
-                 cap->_camera.name);
-    // task 析构时自动释放 face_roi 内存
+    // spdlog::info("ModelRunner: Success get feature from Camera
+    // {}!",cap->_camera.name);
+    //  task 析构时自动释放 face_roi 内存
   } else {
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }

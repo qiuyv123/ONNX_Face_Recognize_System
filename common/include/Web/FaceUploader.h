@@ -6,14 +6,27 @@
 
 #include <nlohmann/json.hpp>
 
+struct Userresult {
+  Userresult() {}
+  Userresult(int id, std::string name) : _id(id), _name(name) {}
+  int _id = 0;
+  std::string _name = "null";
+
+  void add_data(int id, std::string name) {
+    _id = id;
+    _name = name;
+  }
+};
+
 class FaceUploader {
+
 public:
   FaceUploader()
       : _port(80), _use_https(false), _max_retry_times(3),
         _retry_interval_ms(1000), _connect_timeout_ms(5000),
         _read_timeout_ms(10000) {}
 
-  ~FaceUploader() {}
+  ~FaceUploader() {};
 
   FaceUploader(const FaceUploader &) = delete;
   FaceUploader &operator=(const FaceUploader &) = delete;
@@ -24,7 +37,7 @@ public:
   bool upload_single(const FaceVector &face);
 
   bool accept_client_result(ThreadCapture *cap);
-
+  Userresult accept_client_result(FaceVector &face);
   bool execute_with_retry(std::function<bool()> operation);
   bool send_request(const std::string &endpoint, const nlohmann::json &payload);
 

@@ -2,8 +2,6 @@
 
 void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
 
-  ModelRunner::Init();
-
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
   std::function<void(ThreadCapture *)> frameinference = [](ThreadCapture *ptr) {
@@ -20,7 +18,7 @@ void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
   };
 
   std::function<void(ThreadCapture *)> featureinference =
-      [](ThreadCapture *ptr) {
+      [this](ThreadCapture *ptr) {
         while (ptr->_running) {
 
           if (!ptr->_running)
@@ -57,11 +55,6 @@ void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
       _provider->updateImage(img.copy());
 
       emit frameReady();
-
-      static int count = 0;
-      if (count++ % 30 == 0) {
-        qDebug() << "正在发送第" << count << "帧...";
-      }
     } else {
       // 如果队列空了，稍微睡一下，防止 CPU 100% 占用
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -71,4 +64,112 @@ void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
   qDebug() << "循环结束，释放摄像头";
 }
 
-void FaceRecoBackend::Stream_Normalcamera() {}
+void FaceRecoBackend::Stream_Normalcamera(ThreadCapture *cap) {
+  cv::Mat frame;
+  cv::VideoCapture stream(cap->_camera.id);
+
+  while (_isRunning && cap->_running) {
+    stream.read(frame);
+
+    cv::cvtColor(frame, frame, cv::COLOR_BGR2RGB);
+
+    // --- 构造 QImage ---
+    QImage img((const unsigned char *)frame.data, frame.cols, frame.rows,
+               frame.step, QImage::Format_RGB888);
+
+    _provider->updateImage(img.copy());
+
+    emit cameraReady();
+  }
+}
+
+void FaceRecoBackend::Upload_Face(int userId, const QString userName) {
+
+  bool expected = false;
+  if (!_UploadisBusy.compare_exchange_strong(expected, true)) {
+    spdlog::warn("Upload already in progress, ignoring click.");
+    return;
+  }
+
+  struct BusyGuard {
+    std::atomic<bool> &busy;
+    ~BusyGuard() { busy.store(false); } // 析构函数中自动恢复为 false
+  } guard{_UploadisBusy};
+  cv::Mat img;
+
+  if (!_cap->_cap.grab()) {
+    spdlog::error("Failed to grab frame");
+    return;
+  }
+
+  _cap->_cap.retrieve(img);
+
+  if (img.empty()) {
+    spdlog::error("Retrieved image is empty");
+    return;
+  }
+
+  std::vector<SCRFD::FaceInfo> faceinfo = ModelRunner::SCRFD_get_face(img);
+
+  if (faceinfo.empty()) {
+    spdlog::error("No face detected in the image.");
+    return; // 提前退出，避免后续访问 [0]
+  }
+
+  if (faceinfo[0].score < 0.5) {
+    spdlog::error("No face");
+    spdlog::error("Upload failed");
+  } else {
+    std::string nameStr = userName.toStdString();
+    FaceVector facevector =
+        ModelRunner::ExtractUserFeature(img, userId, nameStr, faceinfo[0]);
+
+    _uploader.configure("localhost", 8000, "", false);
+
+    if (_uploader.upload_single(facevector)) {
+      spdlog::info("Upload success for User: {} (ID: {})", nameStr, userId);
+    } else {
+      spdlog::error("Upload failed for User: {}", nameStr);
+    }
+  }
+}
+
+void FaceRecoBackend::Compare_Face() {
+  bool expected = false;
+  if (!_UploadisBusy.compare_exchange_strong(expected, true)) {
+    spdlog::warn("Upload already in progress, ignoring click.");
+    return;
+  }
+
+  struct BusyGuard {
+    std::atomic<bool> &busy;
+    ~BusyGuard() { busy.store(false); } // 析构函数中自动恢复为 false
+  } guard{_UploadisBusy};
+  cv::Mat img;
+
+  if (!_cap->_cap.grab()) {
+    spdlog::error("Failed to grab frame");
+    return;
+  }
+
+  _cap->_cap.retrieve(img);
+
+  if (img.empty()) {
+    spdlog::error("Retrieved image is empty");
+    return;
+  }
+
+  std::vector<SCRFD::FaceInfo> faceinfo = ModelRunner::SCRFD_get_face(img);
+
+  if (faceinfo.empty()) {
+    spdlog::error("No face detected in the image.");
+    return; // 提前退出，避免后续访问 [0]
+  }
+
+  FaceVector facevector =
+      ModelRunner::ExtractUserFeature(img, 1, "qiuyv", faceinfo[0]);
+
+  _uploader.configure("localhost", 8000, "", false);
+  _user = _uploader.accept_client_result(facevector);
+  emit userChanged();
+}

@@ -117,14 +117,41 @@ ApplicationWindow {
             ColumnLayout {
                 anchors.centerIn: parent
                 spacing: 20
-                Text { text: "📷 实时监控"; color: "white"; font.pixelSize: 24; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                Text 
+                { text: "📷 实时监控"; color: "white"; font.pixelSize: 24; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                
+                Text {
+    text: "当前识别: " + backend.userName + " (ID: " + backend.userId + ")"
+    color: "white"
+    font.pixelSize: 24
+    font.bold: true
+    
+    // 关键代码：固定到右上角
+    anchors.top: parent.down
+    anchors.right: parent.right
+    
+    // 添加一点边距，这样不会贴着屏幕边缘太死板
+    anchors.topMargin: 20
+    anchors.rightMargin: 20
+}
+
                 Rectangle {
                     width: 640; height: 480; color: "black"; border.color: "lime"
                     Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false }
                 }
+                RowLayout {
+                 Layout.alignment: Qt.AlignHCenter  // 整行居中对齐
+                spacing: 20 
                 Button { text: "启动系统"; Layout.alignment: Qt.AlignHCenter; onClicked: backend.startCamera() }
+
+                Button { text: "停止系统"; Layout.alignment: Qt.AlignHCenter; onClicked: backend.stopReco() }
+
+                Button { text: "进行识别"; Layout.alignment: Qt.AlignHCenter; onClicked: backend.Compareface()}
+                }
             }
         }
+
+        
     }
 
     // 2. 历史记录 (修复版)
@@ -254,6 +281,50 @@ ApplicationWindow {
         }
     }
 
+
+
+    Dialog {
+    id: userInfoDialog
+    title: "录入人脸信息"
+    anchors.centerIn: parent
+    modal: true // 模态窗口，必须处理完才能点其他地方
+    standardButtons: Dialog.Ok | Dialog.Cancel
+
+    // 对话框内容布局
+    ColumnLayout {
+        spacing: 10
+
+        TextField {
+            id: idInput
+            placeholderText: "请输入用户ID (数字)"
+            // 限制只能输入数字
+            validator: RegularExpressionValidator { regularExpression: /[0-9]+/ } 
+            Layout.fillWidth: true
+        }
+
+        TextField {
+            id: nameInput
+            placeholderText: "请输入用户名(英文)"
+            Layout.fillWidth: true
+        }
+    }
+
+    // 2. 当用户点击“确定 (Ok)”时的逻辑
+    onAccepted: {
+        if (idInput.text === "" || nameInput.text === "") {
+            console.log("ID或用户名不能为空！");
+            return;
+        }
+        
+        // 调用 C++ 函数，传入输入框的值
+        // parseInt() 用于将字符串转为整数
+        backend.Uploadface(parseInt(idInput.text), nameInput.text);
+        
+        // 清空输入框，方便下次录入
+        idInput.text = "";
+        nameInput.text = "";
+    }
+}
     // 4. 录入页面
     Component {
         id: pageEntry
@@ -267,18 +338,18 @@ ApplicationWindow {
         anchors.top: parent.top
         anchors.margins: 20
         
-        // ★ 绑定数据（关键！）
+        // 绑定数据
         currentCameraId: selectedCameraId  // 双向绑定当前选中
         cameraList: cameraListFromBackend   // 绑定摄像机列表
         
-        // ★ 监听选择变化（调用C++切换接口）
+        // 监听选择变化
         onCameraChanged: function(newCameraId) {
             // 1. 更新本地状态
             selectedCameraId = newCameraId
             
-            // 2. 调用C++后端切换摄像机（核心！）
+            // 2. 调用C++后端切换摄像机
             if (typeof backend !== "undefined") {
-                backend.switchCamera(newCameraId)  // ← C++ Q_INVOKABLE 函数
+                backend.switchCamera(newCameraId)  // C++ Q_INVOKABLE 函数
             }
             
             // 3. 可选：显示切换提示
@@ -293,6 +364,11 @@ ApplicationWindow {
        Rectangle {
                     width: 640; height: 480; color: "black"; border.color: "lime"
                     Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false }
+
+                      Connections {
+                target: backend
+                function oncameraReady() { liveView.source = "image://live/frame_" + Math.random() }
+            }
                 }
      
       RowLayout {
@@ -301,15 +377,30 @@ ApplicationWindow {
         
         Button { 
             text: "启动识别"
-            // Layout.alignment: Qt.AlignHCenter  // ← 去掉这个（在 RowLayout 里不需要）
-            onClicked: backend.startRecognition() 
+            onClicked: backend.startnormalCamera()
         }
-        
         Button { 
-            text: "录入人脸"
-            // Layout.alignment: Qt.AlignHCenter  // ← 去掉这个
-            onClicked: backend.enrollFace()  // ← 应该是 enrollFace 不是 startRecognition
+            text: "停止识别"
+            onClicked: backend.stopCamera()
         }
+       Button {
+    id: uploadBtn
+    text: "录入人脸"
+    enabled: true // 初始启用
+
+    onClicked: {
+        enabled = false; // 点击后立刻禁用
+        userInfoDialog.open();; 
+        
+        busyTimer.start(); 
+    }
+}
+
+Timer {
+    id: busyTimer
+    interval: 3000 // 假设上传耗时3秒，或者根据实际逻辑调整
+    onTriggered: uploadBtn.enabled = true
+}
     }
        }
        }

@@ -66,21 +66,31 @@ bool FaceUploader::send_request(const std::string &endpoint,
     headers.emplace("Authorization", "Bearer " + _auth_token);
   }
 
-  auto _response_json =
+  auto _response_result =
       _client->Post(url.c_str(), headers, body, "application/json");
 
-  if (!_response_json) {
-    spdlog::error("Request failed: {}", to_string(_response_json.error()));
+  if (!_response_result) {
+    spdlog::error("Request failed (Network/SSL error): {}",
+                  to_string(_response_result.error()));
     return false;
   }
 
   // 处理响应
-  if (_response_json->status >= 200 && _response_json->status < 300) {
-    spdlog::debug("Upload success: {} {}", _response_json->status, url);
+  if (_response_result->status >= 200 && _response_result->status < 300) {
+    std::string json_string = _response_result->body;
+    try {
+      _response_json = nlohmann::json::parse(json_string);
+    } catch (const nlohmann::json::parse_error &e) {
+      spdlog::error("服务器返回的不是合法 JSON: {}, body: {}", e.what(),
+                    json_string);
+      return false; // 解析失败，算作请求失败
+    }
+
+    spdlog::debug("Upload success: {} {}", _response_result->status, url);
     return true;
   } else {
-    spdlog::warn("Upload failed: {} {} - {}", _response_json->status, url,
-                 _response_json->body);
+    spdlog::warn("Upload failed: {} {} - {}", _response_result->status, url,
+                 _response_result->body);
     return false;
   }
 }
@@ -158,5 +168,33 @@ bool FaceUploader::accept_client_result(ThreadCapture *cap) {
 
     spdlog::error("FaceUploader: Failed to parse the json!");
     return false;
+  }
+}
+
+Userresult FaceUploader::accept_client_result(FaceVector &face) {
+  Userresult result;
+  auto check_request_json = face_to_json(face);
+  spdlog::info("check_request_json:{}", check_request_json.dump());
+
+  bool ruquest_status = execute_with_retry([this, check_request_json]() {
+    return send_request("/check", check_request_json);
+  });
+
+  try {
+    if (ruquest_status) {
+      spdlog::info("_response_json:{}", _response_json.dump());
+
+      int user_id = _response_json["user_id"];
+      std::string name = _response_json["name"];
+      result.add_data(user_id, name);
+
+      spdlog::info("FaceUploader: Recognize success! id : {}, name : {}",
+                   user_id, name);
+      return result;
+    }
+  } catch (nlohmann::json::parse_error &e) {
+
+    spdlog::error("FaceUploader: Failed to parse the json!");
+    return result;
   }
 }

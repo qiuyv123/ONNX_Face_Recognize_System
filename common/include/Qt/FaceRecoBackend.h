@@ -1,4 +1,5 @@
 #pragma once
+#include "FaceUploader.h"
 #include "Inference.h"
 #include "VideoStreamCreater.h"
 // --- 必须包含的基础 Qt 头文件 ---
@@ -40,10 +41,13 @@ private:
 // --- 定义 Backend ---
 class FaceRecoBackend : public QObject {
   Q_OBJECT
+  Q_PROPERTY(int userId READ userId NOTIFY userChanged)
+  Q_PROPERTY(QString userName READ userName NOTIFY userChanged)
 
 signals:
-  void frameReady();  // 跑推理模型相机信号
-  void cameraReady(); // 普通相机信号
+  void frameReady(); // 跑推理模型相机信号
+  void cameraReady();
+  void userChanged();
 
   // 必须加上这个宏，才能使用信号槽
 public:
@@ -64,6 +68,7 @@ public:
       QObject *parent = nullptr)
       : QObject(parent), _provider(provider),
         _thread_list(std::move(thread_list)) {
+    ModelRunner::Init();
 
     if (!_thread_list.empty() && _thread_list[0]) {
       _cap = _thread_list[0].get();
@@ -81,11 +86,34 @@ public:
         std::thread(&FaceRecoBackend::Stream_FaceReco, this, _cap);
   }
 
-  Q_INVOKABLE void stopRecognition() {
+  Q_INVOKABLE void startnormalCamera() {
+    if (_isRunning)
+      return;
+    _isRunning = true;
+    _CameraThread =
+        std::thread(&FaceRecoBackend::Stream_Normalcamera, this, _cap);
+  }
+
+  Q_INVOKABLE void stopReco() {
     _isRunning = false;
     if (_FacerecoThread.joinable()) {
       _FacerecoThread.join();
     }
+  }
+
+  Q_INVOKABLE void stopCamera() {
+    _isRunning = false;
+    if (_FacerecoThread.joinable()) {
+      _FacerecoThread.join();
+    }
+  }
+
+  Q_INVOKABLE void Uploadface(int userId, QString userName) {
+    std::thread(&FaceRecoBackend::Upload_Face, this, userId, userName).detach();
+  }
+
+  Q_INVOKABLE void Compareface() {
+    std::thread(&FaceRecoBackend::Compare_Face, this).detach();
   }
 
   Q_INVOKABLE void Load_CameraList(std::vector<Camera> cameralist) {
@@ -108,17 +136,28 @@ public:
     spdlog::warn("FaceRecoBackend: The camera is not existed! {}", id);
   }
 
+  int userId() const { return _user._id; }
+  QString userName() const { return QString::fromStdString(_user._name); }
+
+  void Compare_Face();
+  void Upload_Face(int userId, const QString userName);
   void Stream_FaceReco(ThreadCapture *cap);
-  void Stream_Normalcamera();
+  void Stream_Normalcamera(ThreadCapture *cap);
 
 private:
   int _index = 0;
 
+  FaceUploader _uploader;
   std::vector<QCamera> Qcameralist;
 
+  Userresult _user;
+
+  std::atomic<bool> _UploadisBusy{false};
   std::vector<std::unique_ptr<ThreadCapture>> _thread_list;
   ThreadCapture *_cap = nullptr;
   LiveImageProvider *_provider;
   std::thread _FacerecoThread;
+  std::thread _CameraThread;
+  std::thread _FeatureThread;
   std::atomic<bool> _isRunning{false};
 };
