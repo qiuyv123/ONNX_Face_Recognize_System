@@ -135,6 +135,7 @@ void FaceRecoBackend::Upload_Face(int userId, const QString userName) {
 }
 
 void FaceRecoBackend::Compare_Face() {
+
   bool expected = false;
   if (!_UploadisBusy.compare_exchange_strong(expected, true)) {
     spdlog::warn("Upload already in progress, ignoring click.");
@@ -172,4 +173,19 @@ void FaceRecoBackend::Compare_Face() {
   _uploader.configure("localhost", 8000, "", false);
   _user = _uploader.accept_client_result(facevector);
   emit userChanged();
+}
+
+void FaceRecoBackend::processRecognitionResult(int userId, std::string userName,
+                                               double confidence) {
+  QString currentTime =
+      QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss");
+
+  // 2. 准备其他数据
+  QString camId = QString::number(this->_cap->_camera.id); // 转换相机 ID
+  QString loc = QString::fromStdString(this->_cap->_camera.location);
+  QString name = QString::fromStdString(userName);
+
+  QString status = (confidence > 0.8) ? "Access Granted" : "Access Denied";
+
+  QString score = QString::number(confidence * 100, 'f', 2) + "%";
 }

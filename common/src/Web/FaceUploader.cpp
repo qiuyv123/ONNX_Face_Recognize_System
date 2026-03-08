@@ -197,4 +197,5 @@ Userresult FaceUploader::accept_client_result(FaceVector &face) {
     spdlog::error("FaceUploader: Failed to parse the json!");
     return result;
   }
+  return result;
 }

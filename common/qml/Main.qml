@@ -231,8 +231,6 @@ ApplicationWindow {
                 Connections {
         target: backend // 绑定你在 main.cpp 里注册的那个 C++ 对象
 
-    // 接收 C++ 的 faceRecognized 信号
-    // 注意：信号名在 QML 里会自动变成 on + 首字母大写 (onFaceRecognized)
     function onFaceRecognized(time, camId, loc, name, status, score) {
         
         // 关键动作：把收到的数据动态追加到 ListModel 中
@@ -247,7 +245,7 @@ ApplicationWindow {
 
         // 可选：如果列表太长，你可以控制最多显示 100 条
         if (historyModel.count > 100) {
-            historyModel.remove(0, 1) // 删掉最老的一条
+            historyModel.remove(0, 1) 
         }
     }
 }

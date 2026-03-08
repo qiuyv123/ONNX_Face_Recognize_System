@@ -164,8 +164,7 @@ public:
 
   float target_score = 0.5;
   cv::Mat aligned_face;
-  std::vector<cv::Point2f> landmarks_point;
-  std::vector<cv::Point2f> standard_point;
+
   std::vector<float> feature_vector;
   FaceVector facevector;
 };

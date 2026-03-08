@@ -60,24 +60,35 @@ ExtractFeature::Feature_vector(std::vector<Ort::Value> &output_tensors) {
 cv::Mat ExtractFeature::AlignFace(const cv::Mat &src_img,
                                   const std::vector<cv::Point2f> &landmarks,
                                   float target_points[5][2]) {
+  if (landmarks.size() != 5) {
+    spdlog::warn("AlignFace 放弃对齐: 关键点数量异常 (传入了 {} 个点)",
+                 landmarks.size());
+    return cv::Mat(); // 返回一个空的 Mat
+  }
+
+  std::vector<cv::Point2f> local_landmarks;
+  std::vector<cv::Point2f> local_standards;
+
   for (const auto &p : landmarks) {
-    landmarks_point.push_back(p);
+    local_landmarks.push_back(p);
   }
 
   for (int i = 0; i < 5; i++) {
-    standard_point.push_back(
+    local_standards.push_back(
         cv::Point2f(target_points[i][0], target_points[i][1]));
   }
 
-  // 3. 计算仿射变换矩阵 M (2x3 矩阵)
-  // estimateAffinePartial2D
-  // 会计算如何旋转、缩放、平移，才能把你的脸对齐到标准点
-  cv::Mat M = cv::estimateAffinePartial2D(landmarks_point, standard_point);
+  cv::Mat M = cv::estimateAffinePartial2D(local_landmarks, local_standards);
 
-  // 4. 执行仿射变换
-  cv::warpAffine(src_img, aligned_face, M, cv::Size(112, 112));
+  if (M.empty()) {
+    spdlog::warn("AlignFace 放弃对齐: 仿射变换矩阵计算失败，无法对齐这部分脸");
+    return cv::Mat();
+  }
 
-  return aligned_face;
+  cv::Mat aligned_face_result;
+  cv::warpAffine(src_img, aligned_face_result, M, cv::Size(112, 112));
+
+  return aligned_face_result;
 }
 
 bool ExtractFeature::CheckEqual(float score, float target_score) {

@@ -48,7 +48,6 @@ signals:
   void frameReady(); // 跑推理模型相机信号
   void cameraReady();
   void userChanged();
-
   // 必须加上这个宏，才能使用信号槽
 public:
   struct QCamera {
@@ -79,16 +78,21 @@ public:
   }
 
   Q_INVOKABLE void startCamera() {
-    if (_isRunning)
-      return;
+    if (_isRunning) {
+      stopCamera();
+      stopReco();
+    }
+
     _isRunning = true;
     _FacerecoThread =
         std::thread(&FaceRecoBackend::Stream_FaceReco, this, _cap);
   }
 
   Q_INVOKABLE void startnormalCamera() {
-    if (_isRunning)
-      return;
+    if (_isRunning) {
+      stopCamera();
+      stopReco();
+    }
     _isRunning = true;
     _CameraThread =
         std::thread(&FaceRecoBackend::Stream_Normalcamera, this, _cap);
@@ -103,7 +107,7 @@ public:
 
   Q_INVOKABLE void stopCamera() {
     _isRunning = false;
-    if (_FacerecoThread.joinable()) {
+    if (_CameraThread.joinable()) {
       _FacerecoThread.join();
     }
   }
@@ -139,6 +143,8 @@ public:
   int userId() const { return _user._id; }
   QString userName() const { return QString::fromStdString(_user._name); }
 
+  void processRecognitionResult(int userId, std::string userName,
+                                double confidence);
   void Compare_Face();
   void Upload_Face(int userId, const QString userName);
   void Stream_FaceReco(ThreadCapture *cap);
