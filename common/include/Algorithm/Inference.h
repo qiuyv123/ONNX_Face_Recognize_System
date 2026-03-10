@@ -9,6 +9,7 @@
 #include <opencv2/opencv.hpp>
 
 class ThreadCapture;
+class VideoThreadCapture;
 
 struct rerference_points {
   float align_reference_point[5][2] = {
@@ -206,6 +207,12 @@ public:
   static void FrameInference(ThreadCapture *cap);
 
   static void FeatureInference(ThreadCapture *cap);
+
+  static void StartInference_Video(VideoThreadCapture *cap);
+
+  static void FrameInference_Video(VideoThreadCapture *cap);
+
+  static void FeatureInference_Video(VideoThreadCapture *cap);
 
   static void
   draw_on(cv::Mat &image, const std::vector<SCRFD::FaceInfo> &faces,

@@ -272,6 +272,114 @@ void ModelRunner::FeatureInference(ThreadCapture *cap) {
   }
 }
 
+void ModelRunner::StartInference_Video(VideoThreadCapture *cap) {
+  cv::Mat frame;
+
+  // 只取一次
+  if (!cap->_frame_queue.try_pop(frame) || frame.empty()) {
+    // 队列空或者帧无效，稍微睡一下避免死循环打爆 CPU
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    return;
+  }
+
+  // spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
+
+  std::vector<SCRFD::FaceInfo> faces = SCRFD_get_face(frame);
+
+  bool is_real_person = liveness_detect(frame, 0.5);
+
+  for (const auto &face : faces) {
+    // 1. 画框 (绿色)
+    cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
+
+    // 2. 画置信度 (红色文字)
+    std::string score_text = cv::format("%.2f", face.score);
+    cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
+                cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
+  }
+
+  cap->_display_queue.push(frame.clone());
+}
+
+void ModelRunner::FeatureInference_Video(VideoThreadCapture *cap) {
+  Info_from_SCRFD info;
+  if (cap->_faceinfo_queue.try_pop(info)) {
+    // ✅ 安全：task.face_roi 和 task.info 绝对匹配
+    auto feature = w600k_get_feature(info.frame, info.faceinfo);
+
+    // 发送最终结果
+    if (cap->_feature_queue.try_push(std::move(feature))) {
+      spdlog::warn("ModelRunner:Feature queue full, drop frame");
+    }
+
+    // spdlog::info("ModelRunner: Success get feature from Camera
+    // {}!",cap->_camera.name);
+    //  task 析构时自动释放 face_roi 内存
+  } else {
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  }
+}
+
+void ModelRunner::FrameInference_Video(VideoThreadCapture *cap) {
+  cv::Mat frame;
+
+  // 只取一次
+  if (!cap->_frame_queue.try_pop(frame) || frame.empty()) {
+    // 队列空或者帧无效，稍微睡一下避免死循环打爆 CPU
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    return;
+  }
+
+  // spdlog::info("The frame size {} x {}", frame.cols, frame.rows);
+
+  std::vector<SCRFD::FaceInfo> faces = SCRFD_get_face(frame);
+
+  bool is_real_person = liveness_detect(frame, 0.7);
+  std::string liveness_result;
+  if (is_real_person) {
+    liveness_result = "YES";
+  } else {
+    liveness_result = "NO";
+  }
+  for (const auto &face : faces) {
+
+    cv::Rect safe_rect = cv::Rect(0, 0, frame.cols, frame.rows);
+
+    // 2. 可选：如果裁剪后太小，跳过
+    if (safe_rect.width < 10 || safe_rect.height < 10) {
+      spdlog::warn("Face rect too small after clipping, skip");
+      continue;
+    }
+
+    // 3. 安全裁剪
+    Info_from_SCRFD info;
+    info.faceinfo = face;
+
+    cv::Mat roi = frame(safe_rect).clone();
+    info.frame = std::move(roi);
+
+    cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
+
+    // 2. 画置信度 (红色文字)
+    std::string score_text = cv::format("%.2f", face.score);
+
+    cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
+                cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
+
+    cv::putText(frame, liveness_result,
+                cv::Point(face.rect.x + 50, face.rect.y - 5),
+                cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
+
+    if (!cap->_faceinfo_queue.try_push(info)) {
+      spdlog::warn("ModelRunner:Faceinfo queue full, drop frame");
+    }
+  }
+
+  if (!cap->_display_queue.try_push(frame.clone())) {
+    spdlog::warn("ModelRunner:Display queue full, drop frame");
+  }
+}
+
 void ModelRunner::draw_on(
     cv::Mat &image, const std::vector<SCRFD::FaceInfo> &faces,
     const std::vector<std::vector<cv::Point2f>> &landmarks_list) {

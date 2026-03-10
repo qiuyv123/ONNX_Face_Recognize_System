@@ -301,6 +301,75 @@ TEST(ThreadTest, Run_Inference) {
   cv::destroyAllWindows();
 }
 
+TEST(VideoTest, Run_Video_Inference) {
+  ModelRunner::Init();
+
+  std::string video_road = "D:/A_Qtprogram/Face_reco/test/Video/LCW.mp4";
+
+  std::vector<std::unique_ptr<VideoThreadCapture>> video_list;
+  video_list.emplace_back(std::make_unique<VideoThreadCapture>(video_road));
+
+  VideoThreadCapture *raw_ptr = video_list[0].get();
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+
+  std::function<void(VideoThreadCapture *)> frameinference =
+      [](VideoThreadCapture *ptr) {
+        while (ptr->_running) {
+
+          if (!ptr->_running)
+            break;
+
+          ModelRunner::FrameInference_Video(ptr);
+          std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+
+        spdlog::info("Inference thread loop exited.");
+      };
+
+  std::function<void(VideoThreadCapture *)> featureinference =
+      [](VideoThreadCapture *ptr) {
+        while (ptr->_running) {
+
+          if (!ptr->_running)
+            break;
+
+          ModelRunner::FeatureInference_Video(ptr);
+          FaceUploader uploader;
+
+          uploader.configure("localhost", 8000, "", false);
+          std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        }
+
+        spdlog::info("Inference thread loop exited.");
+      };
+
+  Thread_pool pool(video_list);
+  pool.creat_pool(video_list[0], frameinference, featureinference);
+
+  cv::Mat output;
+  bool window_created = false;
+  while (1) {
+    if (video_list[0]->_display_queue.try_pop(output)) {
+      // 只有在成功获取到帧时才显示
+      if (!window_created) {
+        cv::namedWindow("Test Window", cv::WINDOW_AUTOSIZE);
+        window_created = true;
+      }
+      cv::imshow("Test Window", output);
+    }
+
+    // 【关键点】waitKey(1) 用于刷新 OpenCV 窗口并处理事件
+    // 如果按下 ESC (ASCII 27)，退出循环
+    if (cv::waitKey(1) == 27) {
+      break;
+    }
+  }
+  video_list[0]->stop();
+  video_list.clear();
+  cv::destroyAllWindows();
+}
+
 TEST(Thread, S_video_read) {
   Camera test_camera(1, "philips", "local", "left_below", true);
   ThreadCapture thread(test_camera);

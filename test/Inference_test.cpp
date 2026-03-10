@@ -385,3 +385,5 @@ TEST(SanityCheck, SingleThread_Feature_Test) {
   cap.release();
   cv::destroyAllWindows();
 }
+
+TEST(FR_Test, filename_from_yaml) {}

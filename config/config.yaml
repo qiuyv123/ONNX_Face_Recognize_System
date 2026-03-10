@@ -12,6 +12,8 @@ cameras:
       status: "online"
 
 
+
+
 models_path:
     default:
       det_500m: "models/buffalo_s/det_500m.onnx"

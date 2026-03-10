@@ -40,6 +40,44 @@ void ThreadCapture::renew_frame() {
   spdlog::info("Camera {} capture thread stopped", _camera.id);
 }
 
+cv::Mat VideoThreadCapture::get_frame() {
+
+  if (!_cap.isOpened()) {
+    spdlog::error("Fail to creat VideoCapture: open video file {} failed.",
+                  _video_road);
+  }
+
+  _cap.read(_frame);
+
+  if (_frame.empty()) {
+    spdlog::warn("The video file :{}, its frame is empty.", _video_road);
+  }
+
+  return _frame;
+}
+
+void VideoThreadCapture::renew_frame() {
+  _cap.open(_video_road);
+
+  spdlog::info("Video file {} opened successfully", _video_road);
+  while (_running) {
+    this->get_frame();
+
+    if (_frame.empty()) {
+
+      spdlog::error("Can't get frame from {}", _video_road);
+      // 读取失败，短暂休眠避免 CPU 空转
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+      continue;
+    } else {
+      // spdlog::info("The frame size {} x {}", _frame.cols, _frame.rows);
+      this->_frame_queue.push(_frame);
+    }
+  }
+
+  spdlog::info("Video file {} capture thread stopped", _video_road);
+}
+
 std::vector<std::unique_ptr<ThreadCapture>>
 VideoStreamCreater::capture_create(std::vector<Camera> &camera_list) {
 
@@ -61,6 +99,20 @@ VideoStreamCreater::capture_create(std::vector<Camera> &camera_list) {
   }
 
   return thread_list;
+}
+
+static std::vector<std::unique_ptr<VideoThreadCapture>>
+video_capture_create(std::vector<std::string> &video_list) {
+
+  std::vector<std::unique_ptr<VideoThreadCapture>> video_thread_list;
+  video_thread_list.reserve(video_list.size());
+
+  for (auto &video : video_list) {
+    video_thread_list.emplace_back(std::make_unique<VideoThreadCapture>(video));
+    spdlog::info("Success read video {}");
+  }
+
+  return video_thread_list;
 }
 
 void Thread_pool::creat_pool(
@@ -116,6 +168,28 @@ void Thread_pool::creat_pool(
   m_pool = std::make_unique<boost::asio::thread_pool>(pool_size);
 
   ThreadCapture *raw_ptr = thread.get();
+
+  boost::asio::post(*m_pool, [&, frame_func]() {
+    frame_func(raw_ptr);
+    spdlog::info("Inference Thread running in thread pool!");
+  });
+
+  for (int i = 0; i < 2; i++) {
+    boost::asio::post(*m_pool, [&, extract_func]() {
+      extract_func(raw_ptr);
+      spdlog::info("extract feature Thread running in thread pool!");
+    });
+  }
+}
+
+void Thread_pool::creat_pool(
+    std::unique_ptr<VideoThreadCapture> &thread,
+    std::function<void(VideoThreadCapture *)> frame_func,
+    std::function<void(VideoThreadCapture *)> extract_func) {
+  size_t pool_size = 6;
+  m_pool = std::make_unique<boost::asio::thread_pool>(pool_size);
+
+  VideoThreadCapture *raw_ptr = thread.get();
 
   boost::asio::post(*m_pool, [&, frame_func]() {
     frame_func(raw_ptr);
