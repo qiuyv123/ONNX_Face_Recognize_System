@@ -19,7 +19,23 @@ cv::Mat ThreadCapture::get_frame() {
 }
 
 void ThreadCapture::renew_frame() {
-  _cap.open(_camera.id);
+  bool is_opened = false;
+
+  // 1. 【核心修复】：加入 3 次重试机制，给 Windows 驱动喘息的时间
+  for (int i = 0; i < 3; ++i) {
+    // 改回 cv::CAP_ANY（让 OpenCV 自动选择最合适的后端，通常是 MSMF）
+    // 因为多线程安全问题已解决，用默认后端兼容性最好！
+    _cap.open(_camera.id, cv::CAP_ANY);
+
+    if (_cap.isOpened()) {
+      is_opened = true;
+      break; // 成功打开，跳出重试循环
+    }
+
+    spdlog::warn("摄像头 {} 被占用或尚未就绪，等待 500ms 后重试... ({}/3)",
+                 _camera.name, i + 1);
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  }
 
   spdlog::info("Camera {} opened successfully", _camera.name);
   while (_running) {
@@ -28,15 +44,15 @@ void ThreadCapture::renew_frame() {
     if (_frame.empty()) {
 
       spdlog::error("The camera {} can't get frame!", _camera.name);
-      // 读取失败，短暂休眠避免 CPU 空转
+
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
       continue;
     } else {
       // spdlog::info("The frame size {} x {}", _frame.cols, _frame.rows);
-      this->_frame_queue.push(_frame);
+      this->_frame_queue.try_push(_frame);
     }
   }
-
+  _cap.release();
   spdlog::info("Camera {} capture thread stopped", _camera.id);
 }
 
@@ -71,7 +87,7 @@ void VideoThreadCapture::renew_frame() {
       continue;
     } else {
       // spdlog::info("The frame size {} x {}", _frame.cols, _frame.rows);
-      this->_frame_queue.push(_frame);
+      this->_frame_queue.try_push(_frame);
     }
   }
 
@@ -116,12 +132,12 @@ video_capture_create(std::vector<std::string> &video_list) {
 }
 
 void Thread_pool::creat_pool(
-    std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
+    std::vector<ThreadCapture *> &thread_list,
     std::function<void(ThreadCapture *)> inference_func) {
   m_pool = std::make_unique<boost::asio::thread_pool>(thread_list.size() + 3);
 
   for (auto &thread : thread_list) {
-    ThreadCapture *raw_ptr = thread.get();
+    ThreadCapture *raw_ptr = thread;
 
     boost::asio::post(*m_pool, [&, inference_func]() {
       inference_func(raw_ptr);
@@ -136,7 +152,7 @@ void Thread_pool::creat_pool(
 }
 
 void Thread_pool::creat_pool(
-    std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
+    std::vector<ThreadCapture *> &thread_list,
     std::function<void(ThreadCapture *)> frame_func,
     std::function<void(ThreadCapture *)> extract_func) {
   size_t cameras = thread_list.size();
@@ -144,7 +160,7 @@ void Thread_pool::creat_pool(
   m_pool = std::make_unique<boost::asio::thread_pool>(pool_size);
 
   for (auto &thread : thread_list) {
-    ThreadCapture *raw_ptr = thread.get();
+    ThreadCapture *raw_ptr = thread;
 
     boost::asio::post(*m_pool, [&, frame_func]() {
       frame_func(raw_ptr);
@@ -161,13 +177,12 @@ void Thread_pool::creat_pool(
 }
 
 void Thread_pool::creat_pool(
-    std::unique_ptr<ThreadCapture> &thread,
-    std::function<void(ThreadCapture *)> frame_func,
+    ThreadCapture *&thread, std::function<void(ThreadCapture *)> frame_func,
     std::function<void(ThreadCapture *)> extract_func) {
   size_t pool_size = 6;
   m_pool = std::make_unique<boost::asio::thread_pool>(pool_size);
 
-  ThreadCapture *raw_ptr = thread.get();
+  ThreadCapture *raw_ptr = thread;
 
   boost::asio::post(*m_pool, [&, frame_func]() {
     frame_func(raw_ptr);
@@ -183,13 +198,13 @@ void Thread_pool::creat_pool(
 }
 
 void Thread_pool::creat_pool(
-    std::unique_ptr<VideoThreadCapture> &thread,
+    VideoThreadCapture *&thread,
     std::function<void(VideoThreadCapture *)> frame_func,
     std::function<void(VideoThreadCapture *)> extract_func) {
   size_t pool_size = 6;
   m_pool = std::make_unique<boost::asio::thread_pool>(pool_size);
 
-  VideoThreadCapture *raw_ptr = thread.get();
+  VideoThreadCapture *raw_ptr = thread;
 
   boost::asio::post(*m_pool, [&, frame_func]() {
     frame_func(raw_ptr);

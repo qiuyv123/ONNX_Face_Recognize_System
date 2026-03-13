@@ -54,7 +54,7 @@ public:
       return false;
     }
     _queue.push(std::move(value));
-    _not_full.notify_one();
+    _not_empty.notify_one();
     return true;
   }
 
@@ -91,6 +91,15 @@ public:
   bool empty() {
     std::lock_guard<std::mutex> lock(_mutex);
     return _queue.empty();
+  }
+
+  void clear() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    std::queue<T> empty_queue;
+    std::swap(_queue, empty_queue); // 用 swap 清空队列，比 pop() 循环更高效
+
+    // 队列清空后，肯定有空位了，必须唤醒所有可能卡在 push() 的生产者
+    _not_full.notify_all();
   }
 
   bool _is_stopped;
@@ -141,7 +150,10 @@ public:
     _frame_queue._is_stopped = true;
     _frame_queue._not_full.notify_all(); // 唤醒可能阻塞在 wait() 的线程
 
-    // 注意：不要在这里 join()，避免死锁，交给析构函数或外部控制
+    clear_queue();
+    if (_thread.joinable()) {
+      _thread.join();
+    }
   }
 
   // 获取线程是否正在运行
@@ -154,6 +166,13 @@ public:
   bool fetch_latest_frame(cv::Mat &output_frame) {
     spdlog::info("Start fetch_latest_frame");
     return _frame_queue.try_pop(output_frame);
+  }
+
+  void clear_queue() {
+    _feature_queue.clear();
+    _faceinfo_queue.clear();
+    _frame_queue.clear();
+    _display_queue.clear();
   }
 
   cv::Mat _frame;
@@ -206,7 +225,9 @@ public:
 
     _running = false;
     _frame_queue._is_stopped = true;
-    _frame_queue._not_full.notify_all(); // 唤醒可能阻塞在 wait() 的线程
+    _frame_queue._not_full.notify_all();
+
+    clear_queue(); // 唤醒可能阻塞在 wait() 的线程
   }
 
   // 获取线程是否正在运行
@@ -219,6 +240,13 @@ public:
   bool fetch_latest_frame(cv::Mat &output_frame) {
     spdlog::info("Start fetch_latest_frame");
     return _frame_queue.try_pop(output_frame);
+  }
+
+  void clear_queue() {
+    _feature_queue.clear();
+    _faceinfo_queue.clear();
+    _frame_queue.clear();
+    _display_queue.clear();
   }
 
   cv::Mat _frame;
@@ -248,8 +276,8 @@ public:
 
 class Thread_pool {
 public:
-  Thread_pool(std::vector<std::unique_ptr<ThreadCapture>> &thread_list) {}
-  Thread_pool(std::vector<std::unique_ptr<VideoThreadCapture>> &thread_list) {}
+  Thread_pool(std::vector<ThreadCapture *> &thread_list) {}
+  Thread_pool(std::vector<VideoThreadCapture *> &thread_list) {}
   ~Thread_pool() {
     if (m_pool) {
       m_pool->stop();
@@ -257,23 +285,32 @@ public:
     }
   }
 
-  Thread_pool(std::unique_ptr<ThreadCapture> &thread) {}
-  Thread_pool(std::unique_ptr<VideoThreadCapture> &thread) {}
+  Thread_pool(ThreadCapture *&thread) {}
+  Thread_pool(VideoThreadCapture *&thread) {}
 
-  void creat_pool(std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
+  void creat_pool(std::vector<ThreadCapture *> &thread_list,
                   std::function<void(ThreadCapture *)> logic_func);
 
-  void creat_pool(std::vector<std::unique_ptr<ThreadCapture>> &thread_list,
+  void creat_pool(std::vector<ThreadCapture *> &thread_list,
                   std::function<void(ThreadCapture *)> frame_func,
                   std::function<void(ThreadCapture *)> extract_func);
 
-  void creat_pool(std::unique_ptr<ThreadCapture> &thread,
+  void creat_pool(ThreadCapture *&thread,
                   std::function<void(ThreadCapture *)> frame_func,
                   std::function<void(ThreadCapture *)> extract_func);
 
-  void creat_pool(std::unique_ptr<VideoThreadCapture> &video_thread,
+  void creat_pool(VideoThreadCapture *&video_thread,
                   std::function<void(VideoThreadCapture *)> frame_func,
                   std::function<void(VideoThreadCapture *)> extract_func);
+
+  void destroy_pool() {
+    keep_running.store(false);
+    if (m_pool) {
+      m_pool->stop();
+      m_pool->join();
+      m_pool.reset();
+    }
+  }
 
 private:
   std::unique_ptr<boost::asio::thread_pool> m_pool;

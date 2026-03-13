@@ -31,18 +31,17 @@ void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
         spdlog::info("FeatureInference thread loop exited.");
       };
 
-  std::unique_ptr<ThreadCapture> smart_cap(cap);
-  Thread_pool pool(smart_cap);
-  pool.creat_pool(smart_cap, frameinference, featureinference);
+  Thread_pool pool(cap);
+  pool.creat_pool(cap, frameinference, featureinference);
 
   std::this_thread::sleep_for(std::chrono::milliseconds(500));
   while (_isRunning && cap->_running) {
     cv::Mat frame;
 
-    // 尝试获取图像，拿不到就等下一波，不要死锁
     if (cap->_display_queue.try_pop(frame)) {
       if (frame.empty()) {
-        spdlog::warn("拿到空帧，跳过...");
+        spdlog::warn(
+            "Caught an empty frame before cvtColor! Skipping display.");
         continue;
       }
 
@@ -60,16 +59,20 @@ void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
   }
-
-  qDebug() << "循环结束，释放摄像头";
+  pool.destroy_pool();
+  spdlog::info("Backend::Stream_FaceReco:the thread pool is destoryed");
 }
 
 void FaceRecoBackend::Stream_Normalcamera(ThreadCapture *cap) {
   cv::Mat frame;
-  cv::VideoCapture stream(cap->_camera.id);
+  cv::VideoCapture stream(cap->_camera.id, cv::CAP_DSHOW);
 
   while (_isRunning && cap->_running) {
     stream.read(frame);
+
+    if (frame.empty()) {
+      continue;
+    }
 
     cv::cvtColor(frame, frame, cv::COLOR_BGR2RGB);
 
@@ -81,6 +84,7 @@ void FaceRecoBackend::Stream_Normalcamera(ThreadCapture *cap) {
 
     emit cameraReady();
   }
+  cap->stop();
 }
 
 void FaceRecoBackend::Upload_Face(int userId, const QString userName) {

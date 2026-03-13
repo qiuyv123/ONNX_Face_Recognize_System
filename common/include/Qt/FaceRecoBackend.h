@@ -47,6 +47,7 @@ class FaceRecoBackend : public QObject {
 signals:
   void frameReady(); // 跑推理模型相机信号
   void cameraReady();
+  void camerastop();
   void userChanged();
   // 必须加上这个宏，才能使用信号槽
 public:
@@ -82,7 +83,7 @@ public:
       stopCamera();
       stopReco();
     }
-
+    _cap->start();
     _isRunning = true;
     _FacerecoThread =
         std::thread(&FaceRecoBackend::Stream_FaceReco, this, _cap);
@@ -93,6 +94,7 @@ public:
       stopCamera();
       stopReco();
     }
+    _cap->start();
     _isRunning = true;
     _CameraThread =
         std::thread(&FaceRecoBackend::Stream_Normalcamera, this, _cap);
@@ -100,15 +102,53 @@ public:
 
   Q_INVOKABLE void stopReco() {
     _isRunning = false;
+    _cap->stop();
     if (_FacerecoThread.joinable()) {
       _FacerecoThread.join();
+    }
+
+    QString stopImgPath =
+        "D:/A_Qtprogram/Face_reco/common/pictures/Camera_Stop.png";
+    QImage stopImg(stopImgPath);
+
+    if (!stopImg.isNull()) {
+      // 3. 为了确保 ImageProvider 不崩，最好把它转换成和你相机流一致的格式
+      // (RGB888)
+      stopImg = stopImg.convertToFormat(QImage::Format_RGB888);
+
+      // 4. 把占位图推给前端并触发刷新信号
+      _provider->updateImage(stopImg);
+      emit frameReady();
+      spdlog::info("已向前端推送 Camera_Stop 占位图");
+    } else {
+      spdlog::error("占位图片加载失败，请检查路径: {}",
+                    stopImgPath.toStdString());
     }
   }
 
   Q_INVOKABLE void stopCamera() {
     _isRunning = false;
+    _cap->stop();
     if (_CameraThread.joinable()) {
-      _FacerecoThread.join();
+      _CameraThread.join();
+    }
+
+    QString stopImgPath =
+        "D:/A_Qtprogram/Face_reco/common/pictures/Camera_Stop.png";
+    QImage stopImg(stopImgPath);
+
+    if (!stopImg.isNull()) {
+      // 3. 为了确保 ImageProvider 不崩，最好把它转换成和你相机流一致的格式
+      // (RGB888)
+      stopImg = stopImg.convertToFormat(QImage::Format_RGB888);
+
+      // 4. 把占位图推给前端并触发刷新信号
+      _provider->updateImage(stopImg);
+      emit cameraReady();
+      spdlog::info("已向前端推送 Camera_Stop 占位图");
+    } else {
+      spdlog::error("占位图片加载失败，请检查路径: {}",
+                    stopImgPath.toStdString());
     }
   }
 
@@ -166,4 +206,8 @@ private:
   std::thread _CameraThread;
   std::thread _FeatureThread;
   std::atomic<bool> _isRunning{false};
+};
+
+class FaceRecoParser : public QObject {
+  Q_OBJECT
 };

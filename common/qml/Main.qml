@@ -71,6 +71,7 @@ ApplicationWindow {
             MyNavButton { icon: "📊"; label: "历史记录"; isActive: contentStack.currentItem === pageHistory; onClicked: contentStack.replace(pageHistory) }
             MyNavButton { icon: "💻"; label: "系统日志"; isActive: contentStack.currentItem === pageLogs; onClicked: contentStack.replace(pageLogs) }
             MyNavButton { icon: "👤"; label: "人脸录入"; isActive: contentStack.currentItem === pageEntry; onClicked: contentStack.replace(pageEntry) }
+            MyNavButton { icon: "📷"; label: "视频推理"; isActive: contentStack.currentItem === videopageEntry; onClicked: contentStack.replace(videopageEntry) }
 
             Item { Layout.fillHeight: true } 
         }
@@ -400,6 +401,100 @@ Timer {
     onTriggered: uploadBtn.enabled = true
 }
     }
+       }
+       }
+    }
+
+    Component {
+        id: videopageEntry
+       Item{
+       Connections{}
+
+
+        Selector {
+        id: cameraSelector
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.margins: 20
+        
+        // 绑定数据
+        currentCameraId: selectedCameraId  // 双向绑定当前选中
+        cameraList: cameraListFromBackend   // 绑定摄像机列表
+        
+        // 监听选择变化
+        onCameraChanged: function(newCameraId) {
+            // 1. 更新本地状态
+            selectedCameraId = newCameraId
+            
+            // 2. 调用C++后端切换摄像机
+            if (typeof backend !== "undefined") {
+                backend.switchCamera(newCameraId)  // C++ Q_INVOKABLE 函数
+            }
+            
+            // 3. 可选：显示切换提示
+            toast.show(`已切换到 ${newCameraId}`, "info")
+        }
+    }
+
+       ColumnLayout{
+        anchors.centerIn:parent
+        spacing: 20
+        Text {text:"视频推理";color: "white"; font.pixelSize: 24;font.bold: true;Layout.alignment: Qt.AlignHCenter}
+       Rectangle {
+                    width: 640; height: 480; color: "black"; border.color: "lime"
+                    Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false }
+
+                      Connections {
+                target: backend
+                function oncameraReady() { liveView.source = "image://live/frame_" + Math.random() }
+            }
+                }
+     
+      RowLayout {
+        Layout.alignment: Qt.AlignHCenter  // 整行居中对齐
+        spacing: 20  // 两个按钮之间的间距
+        
+        Button { 
+            text: "开始推理"
+            onClicked: backend.startnormalCamera()
+        }
+        Button { 
+            text: "停止推理"
+            onClicked: backend.stopCamera()
+        }
+       Button {
+    id: uploadBtn
+    text: "人脸比对"
+    enabled: true // 初始启用
+
+    onClicked: {
+        enabled = false; // 点击后立刻禁用
+        userInfoDialog.open();; 
+        
+        busyTimer.start(); 
+    }
+}
+
+Timer {
+    id: busyTimer
+    interval: 3000 // 假设上传耗时3秒，或者根据实际逻辑调整
+    onTriggered: uploadBtn.enabled = true
+}
+    }
+    Text {
+    text: "当前识别: " + backend.userName + " (ID: " + backend.userId + ")"
+    color: "white"
+    font.pixelSize: 24
+    font.bold: true
+    
+    // 关键代码：固定到右上角
+    anchors.top: parent.down
+    anchors.right: parent.right
+    
+    // 添加一点边距，这样不会贴着屏幕边缘太死板
+    anchors.topMargin: 20
+    anchors.rightMargin: 20
+}
        }
        }
     }

@@ -156,6 +156,9 @@ bool ModelRunner::reco_result(cv::Mat &frame, cv::Mat current_frame) {
 };
 
 void ModelRunner::StartInference(ThreadCapture *cap) {
+  if (!cap->_running) {
+    return; // 已经停止，直接放行，不再跑推理
+  }
   cv::Mat frame;
 
   // 只取一次
@@ -189,11 +192,13 @@ void ModelRunner::StartInference(ThreadCapture *cap) {
 }
 
 void ModelRunner::FrameInference(ThreadCapture *cap) {
+  if (!cap->_running) {
+    return; // 已经停止，直接放行，不再跑推理
+  }
   cv::Mat frame;
 
   // 只取一次
   if (!cap->_frame_queue.try_pop(frame) || frame.empty()) {
-    // 队列空或者帧无效，稍微睡一下避免死循环打爆 CPU
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
     return;
   }
@@ -241,19 +246,25 @@ void ModelRunner::FrameInference(ThreadCapture *cap) {
                   cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
 
       if (!cap->_faceinfo_queue.try_push(info)) {
-        spdlog::warn("ModelRunner:Faceinfo queue full, drop frame");
+        spdlog::warn(
+            "ModelRunner::FrameInference:Faceinfo queue full, drop frame");
       }
     }
 
     if (!cap->_display_queue.try_push(frame.clone())) {
-      spdlog::warn("ModelRunner:Display queue full, drop frame");
+      spdlog::warn(
+          "ModelRunner::FrameInference:Display queue full, drop frame");
     }
   } else {
-    spdlog::warn("ModelRunner: Fake Face on Cam {}", cap->_camera.id);
+    spdlog::warn("ModelRunner::FrameInference: Fake Face on Cam {}",
+                 cap->_camera.id);
   }
 }
 
 void ModelRunner::FeatureInference(ThreadCapture *cap) {
+  if (!cap->_running) {
+    return; // 已经停止，直接放行，不再跑推理
+  }
   Info_from_SCRFD info;
   if (cap->_faceinfo_queue.try_pop(info)) {
     // ✅ 安全：task.face_roi 和 task.info 绝对匹配
@@ -273,6 +284,9 @@ void ModelRunner::FeatureInference(ThreadCapture *cap) {
 }
 
 void ModelRunner::StartInference_Video(VideoThreadCapture *cap) {
+  if (!cap->_running) {
+    return; // 已经停止，直接放行，不再跑推理
+  }
   cv::Mat frame;
 
   // 只取一次
@@ -302,6 +316,9 @@ void ModelRunner::StartInference_Video(VideoThreadCapture *cap) {
 }
 
 void ModelRunner::FeatureInference_Video(VideoThreadCapture *cap) {
+  if (!cap->_running) {
+    return; // 已经停止，直接放行，不再跑推理
+  }
   Info_from_SCRFD info;
   if (cap->_faceinfo_queue.try_pop(info)) {
     // ✅ 安全：task.face_roi 和 task.info 绝对匹配
@@ -309,7 +326,8 @@ void ModelRunner::FeatureInference_Video(VideoThreadCapture *cap) {
 
     // 发送最终结果
     if (cap->_feature_queue.try_push(std::move(feature))) {
-      spdlog::warn("ModelRunner:Feature queue full, drop frame");
+      spdlog::warn(
+          "ModelRunner::FeatureInference_Video:Feature queue full, drop frame");
     }
 
     // spdlog::info("ModelRunner: Success get feature from Camera
@@ -321,6 +339,9 @@ void ModelRunner::FeatureInference_Video(VideoThreadCapture *cap) {
 }
 
 void ModelRunner::FrameInference_Video(VideoThreadCapture *cap) {
+  if (!cap->_running) {
+    return; // 已经停止，直接放行，不再跑推理
+  }
   cv::Mat frame;
 
   // 只取一次
@@ -376,7 +397,8 @@ void ModelRunner::FrameInference_Video(VideoThreadCapture *cap) {
   }
 
   if (!cap->_display_queue.try_push(frame.clone())) {
-    spdlog::warn("ModelRunner:Display queue full, drop frame");
+    spdlog::warn(
+        "ModelRunner::FrameInference_Video:Display queue full, drop frame");
   }
 }
 
