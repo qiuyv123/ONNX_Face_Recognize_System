@@ -13,14 +13,8 @@ ApplicationWindow {
 
 
 
-         property var cameraListFromBackend: [
-        {id: "CAM-001", name: "大门摄像头", location: "东门入口", active: true},
-        {id: "CAM-002", name: "大厅摄像头", location: "一楼大厅", active: false},
-        {id: "CAM-003", name: "停车场摄像头", location: "地下B1", active: true}
-    ]
-    
-
     property string selectedCameraId: "CAM-001"
+
 
 
     // --- 1. 页面内容区 ---
@@ -28,6 +22,7 @@ ApplicationWindow {
         id: contentStack
         anchors.fill: parent
         anchors.leftMargin: navBar.width 
+        anchors.top: customTitleBar.bottom
         initialItem: pageFaceDetect
         
         replaceEnter: Transition { PropertyAnimation { property: "opacity"; from: 0; to: 1; duration: 200 } }
@@ -35,47 +30,67 @@ ApplicationWindow {
     }
 
     // --- 2. 侧边栏 ---
-    Rectangle {
-        id: navBar
-        height: parent.height
-        color: "#2D2D2D"
-        z: 100
-        property bool isExpanded: false
+   Rectangle {
+    id: navBar
+    height: parent.height
+    anchors.top: customTitleBar.bottom
+    color: "#2D2D2D"
+    z: 100
+    property bool isExpanded: false
 
-        width: isExpanded ? 220 : 64
-        Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutQuint } }
+    width: isExpanded ? 220 : 64
+    Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutQuint } }
 
-        Rectangle { width: 1; height: parent.height; anchors.right: parent.right; color: "black"; opacity: 0.5 }
+    // 右侧的分割线
+    Rectangle { width: 1; height: parent.height; anchors.right: parent.right; color: "black"; opacity: 0.5 }
 
-        Timer { id: closeTimer; interval: 300; onTriggered: navBar.isExpanded = false }
-        Timer {id:openTimer;interval:500;onTriggered: navBar.isExpanded=true }
-        MouseArea {
-            id: navMouseArea
-            anchors.fill: parent
-            hoverEnabled: true
-            onEntered: { openTimer.start()}
-            onExited: { closeTimer.start() }
-        }
+    // --- 逻辑清晰的定时器 ---
+    Timer { 
+        id: closeTimer
+        interval: 300
+        onTriggered: navBar.isExpanded = false 
+    }
+    
+    Timer { 
+        id: openTimer
+        interval: 500
+        onTriggered: navBar.isExpanded = true 
+    }
 
-        ColumnLayout {
-            anchors.fill: parent; anchors.topMargin: 20; spacing: 5
-
-            // 封装导航按钮逻辑，减少重复代码
-            component MyNavButton: NavButton {
-                isExpanded: navBar.isExpanded
-                onHovered: closeTimer.stop()
-                onExited: if (!navMouseArea.containsMouse) closeTimer.start()
+    // --- 核心修复：使用 HoverHandler 替代 MouseArea ---
+    HoverHandler {
+        id: navHoverHandler
+        // 只要鼠标还在侧边栏范围内（不管有没有放在按钮上），hovered 都为 true
+        onHoveredChanged: {
+            if (hovered) {
+                closeTimer.stop()  // 进门第一件事：立刻刹车，取消关闭计划
+                openTimer.start()  // 开始倒计时准备展开
+            } else {
+                openTimer.stop()   // 出门第一件事：立刻刹车，取消展开计划
+                closeTimer.start() // 开始倒计时准备收起
             }
-
-            MyNavButton { icon: "📷"; label: "人脸检测"; isActive: contentStack.currentItem === pageFaceDetect; onClicked: contentStack.replace(pageFaceDetect) }
-            MyNavButton { icon: "📊"; label: "历史记录"; isActive: contentStack.currentItem === pageHistory; onClicked: contentStack.replace(pageHistory) }
-            MyNavButton { icon: "💻"; label: "系统日志"; isActive: contentStack.currentItem === pageLogs; onClicked: contentStack.replace(pageLogs) }
-            MyNavButton { icon: "👤"; label: "人脸录入"; isActive: contentStack.currentItem === pageEntry; onClicked: contentStack.replace(pageEntry) }
-            MyNavButton { icon: "📷"; label: "视频推理"; isActive: contentStack.currentItem === videopageEntry; onClicked: contentStack.replace(videopageEntry) }
-
-            Item { Layout.fillHeight: true } 
         }
     }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.topMargin: 20
+        spacing: 5
+
+        // --- 逻辑解耦：子组件只管自己，绝不去碰外部的 Timer ---
+        component MyNavButton: NavButton {
+            isExpanded: navBar.isExpanded
+            // 【已删除】里面所有关于 closeTimer 的冗余控制
+        }
+
+        MyNavButton { icon: "📷"; label: "人脸检测"; isActive: contentStack.currentItem === pageFaceDetect; onClicked: contentStack.replace(pageFaceDetect) }
+        MyNavButton { icon: "📊"; label: "历史记录"; isActive: contentStack.currentItem === pageHistory; onClicked: contentStack.replace(pageHistory) }
+        MyNavButton { icon: "👤"; label: "人脸录入"; isActive: contentStack.currentItem === pageEntry; onClicked: contentStack.replace(pageEntry) }
+        MyNavButton { icon: "♿"; label: "视频推理"; isActive: contentStack.currentItem === videopageEntry; onClicked: contentStack.replace(videopageEntry) }
+
+        Item { Layout.fillHeight: true } 
+    }
+}
 
     // =========================================================
     // 页面定义
@@ -84,31 +99,23 @@ ApplicationWindow {
     // 1. 人脸检测
     Component {
         id: pageFaceDetect
+        
         Item {
 
              Selector {
-        id: cameraSelector
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.margins: 20
-        
-      
-        currentCameraId: selectedCameraId  // 双向绑定当前选中
-        cameraList: cameraListFromBackend   // 绑定摄像机列表
-        
-        // ★ 监听选择变化（调用C++切换接口）
-        onCameraChanged: function(newCameraId) {
-            // 1. 更新本地状态
-            selectedCameraId = newCameraId
+       id: cameraSelector
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.margins: 20
             
-            // 2. 调用C++后端切换摄像机（核心！）
-            if (typeof backend !== "undefined") {
-                backend.switchCamera(newCameraId)  // ← C++ Q_INVOKABLE 函数
+            // ★ 直接绑定 C++ 暴露的属性
+            cameraList: backend.cameraList
+            currentCameraId: backend.currentCameraId
+            
+            // ★ 监听 Selector 发出的信号，通知 C++ 切换底层对象
+            onCameraChanged: function(newCameraId) {
+                backend.switchMedia(newCameraId)
             }
-            
-            // 3. 可选：显示切换提示
-            toast.show(`已切换到 ${newCameraId}`, "info")
-        }
     }
     
             Connections {
@@ -117,6 +124,7 @@ ApplicationWindow {
             }
             ColumnLayout {
                 anchors.centerIn: parent
+                anchors.top: customTitleBar.bottom
                 spacing: 20
                 Text 
                 { text: "📷 实时监控"; color: "white"; font.pixelSize: 24; font.bold: true; Layout.alignment: Qt.AlignHCenter }
@@ -161,7 +169,7 @@ ApplicationWindow {
         Item {
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 40; spacing: 20
-
+                anchors.top: customTitleBar.bottom
                 Text { text: "历史识别记录 (History)"; color: "white"; font.pixelSize: 24; font.bold: true }
 
                 // --- 修复点 1：定义 HeaderCell ---
@@ -253,77 +261,6 @@ ApplicationWindow {
             }
         }
     }
-
-    // 3. 系统日志
-    Component {
-        id: pageLogs
-        Item {
-            ColumnLayout {
-                anchors.fill: parent; anchors.margins: 40; spacing: 10
-                Text { text: "💻 系统运行日志"; color: "white"; font.pixelSize: 24; font.bold: true }
-                Rectangle {
-                    Layout.fillWidth: true; Layout.fillHeight: true; color: "#000"; border.color: "#333"; radius: 4
-                    ListView {
-                        anchors.fill: parent; anchors.margins: 10; clip: true
-                        model: ListModel {
-                            ListElement { time: "[10:00:01]"; level: "INFO"; msg: "System init..." }
-                            ListElement { time: "[10:00:05]"; level: "WARN"; msg: "Camera latency high." }
-                        }
-                        delegate: Text {
-                            text: model.time + " " + model.level + " " + model.msg
-                            color: model.level === "INFO" ? "#55FF55" : "yellow"
-                            font.family: "Consolas"; font.pixelSize: 13
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-
-
-    Dialog {
-    id: userInfoDialog
-    title: "录入人脸信息"
-    anchors.centerIn: parent
-    modal: true // 模态窗口，必须处理完才能点其他地方
-    standardButtons: Dialog.Ok | Dialog.Cancel
-
-    // 对话框内容布局
-    ColumnLayout {
-        spacing: 10
-
-        TextField {
-            id: idInput
-            placeholderText: "请输入用户ID (数字)"
-            // 限制只能输入数字
-            validator: RegularExpressionValidator { regularExpression: /[0-9]+/ } 
-            Layout.fillWidth: true
-        }
-
-        TextField {
-            id: nameInput
-            placeholderText: "请输入用户名(英文)"
-            Layout.fillWidth: true
-        }
-    }
-
-    // 2. 当用户点击“确定 (Ok)”时的逻辑
-    onAccepted: {
-        if (idInput.text === "" || nameInput.text === "") {
-            console.log("ID或用户名不能为空！");
-            return;
-        }
-        
-        // 调用 C++ 函数，传入输入框的值
-        // parseInt() 用于将字符串转为整数
-        backend.Uploadface(parseInt(idInput.text), nameInput.text);
-        
-        // 清空输入框，方便下次录入
-        idInput.text = "";
-        nameInput.text = "";
-    }
-}
     // 4. 录入页面
     Component {
         id: pageEntry
@@ -331,33 +268,25 @@ ApplicationWindow {
        Connections{}
 
 
-        Selector {
-        id: cameraSelector
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.margins: 20
-        
-        // 绑定数据
-        currentCameraId: selectedCameraId  // 双向绑定当前选中
-        cameraList: cameraListFromBackend   // 绑定摄像机列表
-        
-        // 监听选择变化
-        onCameraChanged: function(newCameraId) {
-            // 1. 更新本地状态
-            selectedCameraId = newCameraId
+         Selector {
+       id: cameraSelector
+            anchors.left: parent.left
+            anchors.top: customTitleBar.bottom
+            anchors.margins: 20
             
-            // 2. 调用C++后端切换摄像机
-            if (typeof backend !== "undefined") {
-                backend.switchCamera(newCameraId)  // C++ Q_INVOKABLE 函数
+            // ★ 直接绑定 C++ 暴露的属性
+            cameraList: backend.cameraList
+            currentCameraId: backend.currentCameraId
+            
+            // ★ 监听 Selector 发出的信号，通知 C++ 切换底层对象
+            onCameraChanged: function(newCameraId) {
+                backend.switchMedia(newCameraId)
             }
-            
-            // 3. 可选：显示切换提示
-            toast.show(`已切换到 ${newCameraId}`, "info")
-        }
     }
 
        ColumnLayout{
         anchors.centerIn:parent
+        anchors.top: customTitleBar.bottom
         spacing: 20
         Text {text:"人脸录入";color: "white"; font.pixelSize: 24;font.bold: true;Layout.alignment: Qt.AlignHCenter}
        Rectangle {
@@ -405,39 +334,30 @@ Timer {
        }
     }
 
-    Component {
+Component {
         id: videopageEntry
        Item{
        Connections{}
 
 
-        Selector {
-        id: cameraSelector
+       Selector {
+        id: videoSelector
         anchors.left: parent.left
-        anchors.top: parent.top
+        anchors.top: customTitleBar.bottom
         anchors.margins: 20
         
-        // 绑定数据
-        currentCameraId: selectedCameraId  // 双向绑定当前选中
-        cameraList: cameraListFromBackend   // 绑定摄像机列表
+        // 绑定视频专属列表
+        cameraList: backend.videoList
+        currentCameraId: backend.currentVideoId
         
-        // 监听选择变化
-        onCameraChanged: function(newCameraId) {
-            // 1. 更新本地状态
-            selectedCameraId = newCameraId
-            
-            // 2. 调用C++后端切换摄像机
-            if (typeof backend !== "undefined") {
-                backend.switchCamera(newCameraId)  // C++ Q_INVOKABLE 函数
-            }
-            
-            // 3. 可选：显示切换提示
-            toast.show(`已切换到 ${newCameraId}`, "info")
+        // 调用视频专属切换
+        onCameraChanged: function(newId) {
+            backend.switchVideo(newId)
         }
     }
-
        ColumnLayout{
         anchors.centerIn:parent
+        anchors.top: customTitleBar.bottom
         spacing: 20
         Text {text:"视频推理";color: "white"; font.pixelSize: 24;font.bold: true;Layout.alignment: Qt.AlignHCenter}
        Rectangle {
@@ -446,7 +366,7 @@ Timer {
 
                       Connections {
                 target: backend
-                function oncameraReady() { liveView.source = "image://live/frame_" + Math.random() }
+                function onvideoframeReady() { liveView.source = "image://live/frame_" + Math.random() }
             }
                 }
      
@@ -456,11 +376,11 @@ Timer {
         
         Button { 
             text: "开始推理"
-            onClicked: backend.startnormalCamera()
+            onClicked: backend.startVideo()
         }
         Button { 
             text: "停止推理"
-            onClicked: backend.stopCamera()
+            onClicked: backend.stopVideo()
         }
        Button {
     id: uploadBtn

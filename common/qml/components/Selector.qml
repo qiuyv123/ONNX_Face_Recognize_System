@@ -10,8 +10,7 @@ Item {
     // 当前选中的摄像机ID（双向绑定）
     property string currentCameraId: ""
     
-    // 摄像机列表数据（从C++传入）
-    // 格式：[ {id: "CAM-001", name: "大门", location: "东门", active: true} , ... ]
+  
     property var cameraList: []
     
     // 组件尺寸

@@ -67,12 +67,18 @@ int main(int argc, char *argv[]) {
   try {
     std::vector<Camera> camera_list;
     Camera test_camera(1, "philips", "local", "left_below", true);
+
+    std::string video_road = "D:/A_Qtprogram/Face_reco/test/Video";
     camera_list.emplace_back(test_camera);
 
     std::vector<std::unique_ptr<ThreadCapture>> thread_list =
         VideoStreamCreater::capture_create(camera_list);
 
-    backend = new FaceRecoBackend(liveImageProvider, std::move(thread_list));
+    std::vector<std::shared_ptr<VideoThreadCapture>> video_thread_list =
+        VideoStreamCreater::video_capture_create(video_road);
+
+    backend = new FaceRecoBackend(liveImageProvider, std::move(thread_list),
+                                  std::move(video_thread_list));
 
   } catch (const std::exception &e) {
     qCritical() << "❌ 初始化崩溃: " << e.what();

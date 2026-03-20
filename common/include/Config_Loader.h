@@ -1,3 +1,4 @@
+#pragma once
 #include "spdlog/spdlog.h"
 #include "yaml-cpp/yaml.h"
 #include <fstream>
@@ -36,6 +37,9 @@ public:
     cv::imshow("1", frame);
     cv::waitKey(1);
   }
+
+  static std::vector<std::string> get_video_file(const std::string &path);
+  static std::vector<std::string> get_video_file_name(const std::string &path);
 };
 
 class UserData {

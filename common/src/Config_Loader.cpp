@@ -1,6 +1,8 @@
 ﻿#include "Config_Loader.h"
 #include "Camera.h"
+#include <filesystem>
 
+namespace fs = std::filesystem;
 std::vector<Camera> ConfigLoader::yaml_camera_praser(std::string yaml_path) {
   std::vector<Camera> cameras_list;
 
@@ -81,6 +83,53 @@ ConfigLoader::yaml_model_praser(std::string yaml_path) {
   }
 }
 
+std::vector<std::string> Utils::get_video_file_name(const std::string &path) {
+  std::vector<std::string> filenames;
+
+  try {
+    // 检查路径是否存在且为目录
+    if (!fs::exists(path) || !fs::is_directory(path)) {
+      std::cerr << "无效的路径: " << path << std::endl;
+      return filenames;
+    }
+
+    // 遍历目录
+    for (const auto &entry : fs::directory_iterator(path)) {
+      if (entry.is_regular_file()) { // 只获取文件，排除子文件夹
+        // entry.path().filename() 返回 path 对象，需转为 string
+        filenames.push_back(entry.path().filename().string());
+      }
+    }
+  } catch (const fs::filesystem_error &e) {
+    std::cerr << "文件系统错误: " << e.what() << std::endl;
+  }
+
+  return filenames;
+}
+
+std::vector<std::string> Utils::get_video_file(const std::string &path) {
+  std::vector<std::string> filenames;
+
+  try {
+    // 检查路径是否存在且为目录
+    if (!fs::exists(path) || !fs::is_directory(path)) {
+      std::cerr << "无效的路径: " << path << std::endl;
+      return filenames;
+    }
+
+    // 遍历目录
+    for (const auto &entry : fs::directory_iterator(path)) {
+      if (entry.is_regular_file()) { // 只获取文件，排除子文件夹
+        // entry.path().filename() 返回 path 对象，需转为 string
+        filenames.push_back(entry.path().string());
+      }
+    }
+  } catch (const fs::filesystem_error &e) {
+    std::cerr << "文件系统错误: " << e.what() << std::endl;
+  }
+
+  return filenames;
+}
 /*int main() {
   ConfigLoader praser = ConfigLoader();
 

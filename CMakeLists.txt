@@ -1,13 +1,25 @@
 cmake_minimum_required(VERSION 3.16)
 
-# 建议：最好把这个路径放到环境变量或者 CMakePresets.json 里，不要写死在 CMakeLists 里
-set(CMAKE_PREFIX_PATH "F:/IDE/QT/6.8.3/msvc2022_64" ${CMAKE_PREFIX_PATH})
+# 跨平台 Qt 路径配置
+# 优先级：CMake 参数 > 环境变量 > 默认路径
+if(NOT CMAKE_PREFIX_PATH)
+    if(WIN32)
+        set(CMAKE_PREFIX_PATH "$ENV{HOME}/Qt/6.8.3/msvc2022_64")
+    else()
+        set(CMAKE_PREFIX_PATH "$ENV{HOME}/Qt/6.8.3/gcc_64")
+    endif()
+endif()
 
 project(Face_reco VERSION 0.1 LANGUAGES CXX)
 enable_testing()
 
+# 平台特定编译选项
 if(MSVC)
-    add_compile_options(/Zc:__cplusplus /utf-8) # 合并设置
+    add_compile_options(/Zc:__cplusplus /utf-8)
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    add_compile_options(-Wall -Wextra -Wpedantic)
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
 # --- 1. 基础配置 ---
@@ -25,12 +37,26 @@ set(COMMON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/common")
 set(SRC_DIR "${COMMON_DIR}/src")
 set(INCLUDE_DIR "${COMMON_DIR}/include")
 
-# 第三方库路径
-set(ORT_CUDA_ROOT "F:/tools/CppTool/Other_Libs/onnxruntime-win-x64-gpu-1.23.2")
-# 检查路径是否存在，避免后续报错不知所云
-if(NOT EXISTS "${ORT_CUDA_ROOT}/include/onnxruntime_cxx_api.h")
-    message(FATAL_ERROR "ORT Header not found! Check path: ${ORT_CUDA_ROOT}")
+# ONNX Runtime 路径配置 - 支持跨平台
+# 优先级：CMake 参数 (ORT_ROOT) > 环境变量 (ORT_ROOT) > 默认路径
+if(NOT DEFINED ORT_ROOT)
+    if(DEFINED ENV{ORT_ROOT})
+        set(ORT_ROOT "$ENV{ORT_ROOT}")
+    elseif(WIN32)
+        set(ORT_ROOT "F:/tools/CppTool/Other_Libs/onnxruntime-win-x64-gpu-1.23.2")
+    else()
+        set(ORT_ROOT "/usr/local/onnxruntime")
+    endif()
 endif()
+
+# 检查 ONNX Runtime 头文件
+if(NOT EXISTS "${ORT_ROOT}/include/onnxruntime_cxx_api.h")
+    if(NOT EXISTS "${ORT_ROOT}/include/onnxruntime/core/session/onnxruntime_cxx_api.h")
+        message(WARNING "ORT Header not found at ${ORT_ROOT}. Please set ORT_ROOT environment variable.")
+    endif()
+endif()
+
+set(ORT_CUDA_ROOT "${ORT_ROOT}")
 
 # --- 3. 查找依赖包 ---
 # 关键：这里必须包含 Gui 和 Core，否则 QImage 报错
@@ -39,6 +65,30 @@ find_package(Boost REQUIRED COMPONENTS system)
 find_package(yaml-cpp CONFIG REQUIRED)
 find_package(OpenCV REQUIRED)
 find_package(GTest CONFIG REQUIRED)
+
+# --- 3.1 查找 ONNX Runtime ---
+find_path(ONNXRUNTIME_INCLUDE_DIR 
+    NAMES onnxruntime_cxx_api.h
+    PATHS ${ORT_ROOT}/include
+    PATH_SUFFIXES onnxruntime
+)
+
+# 尝试多个可能的库文件名
+find_library(ONNXRUNTIME_LIBRARY
+    NAMES onnxruntime onnxruntime_gpu
+    PATHS ${ORT_ROOT}/lib
+    PATH_SUFFIXES lib lib64
+)
+
+if(NOT ONNXRUNTIME_INCLUDE_DIR)
+    message(FATAL_ERROR "ONNX Runtime header not found! Set ORT_ROOT environment variable or pass -DORT_ROOT=... to cmake.")
+endif()
+
+if(NOT ONNXRUNTIME_LIBRARY)
+    message(FATAL_ERROR "ONNX Runtime library not found! Set ORT_ROOT environment variable or pass -DORT_ROOT=... to cmake.")
+endif()
+
+message(STATUS "ONNX Runtime found at: ${ORT_ROOT}")
 
 # --- 4. 定义核心静态库 (FaceRecoCore) ---
 # 所有的业务逻辑、算法、相机控制都放在这里编译
@@ -71,7 +121,7 @@ target_include_directories(FaceRecoCore PUBLIC
     "${INCLUDE_DIR}/Database"
     "${INCLUDE_DIR}/Qt"
     ${OpenCV_INCLUDE_DIRS}
-    "${ORT_CUDA_ROOT}/include"
+    ${ONNXRUNTIME_INCLUDE_DIR}
 )
 
 # 核心库依赖的第三方库
@@ -81,16 +131,25 @@ target_link_libraries(FaceRecoCore PUBLIC
     Qt6::Quick  # 算法里如果用了 QImage，这里必须链接 Gui
     yaml-cpp::yaml-cpp
     ${OpenCV_LIBS}
-    "${ORT_CUDA_ROOT}/lib/onnxruntime.lib"
+    ${ONNXRUNTIME_LIBRARY}
     Boost::boost Boost::system
 )
 
 # --- 5. 定义可执行文件 (appFace_reco) ---
 # Executable 只包含 main.cpp (入口)，不要重复包含上面的 cpp 文件！
+
+# Windows 需要 .rc 文件，Linux 不需要
+if(WIN32)
+    set(APP_RESOURCES "config/icon/app.rc")
+else()
+    set(APP_RESOURCES "")
+endif()
+
 qt_add_executable(appFace_reco
     MANUAL_FINALIZATION
     "${INCLUDE_DIR}/Qt/FaceRecoBackend.h"
     "${SRC_DIR}/main.cpp"
+    ${APP_RESOURCES}
 )
 
 # 添加 QML 模块
@@ -117,9 +176,13 @@ target_link_libraries(appFace_reco PRIVATE
 )
 
 # --- 7. 安装与收尾 ---
-# Windows 下通常不需要复杂的 Bundle 设置，除非你要发布到商店
-if(WIN32)
-   # set_target_properties(appFace_reco PROPERTIES WIN32_EXECUTABLE TRUE)
+
+# Linux 下设置 RPATH，避免运行时找不到库
+if(UNIX AND NOT APPLE)
+    set_target_properties(appFace_reco PROPERTIES
+        INSTALL_RPATH "$ORIGIN/../lib"
+        BUILD_WITH_INSTALL_RPATH FALSE
+    )
 endif()
 
 install(TARGETS appFace_reco

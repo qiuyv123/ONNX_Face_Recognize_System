@@ -8,6 +8,9 @@
 #include "opencv2/opencv.hpp"
 #include "gtest/gtest.h"
 
+#include <filesystem>
+
+namespace fs = std::filesystem;
 TEST(VideoTest, Video_read_test) {
   Camera test_camera(1, "philips", "local", "left_below", true);
 
@@ -35,6 +38,122 @@ TEST(VideoTest, Video_read_test) {
   cv::destroyWindow("Camera result");
 }
 
+TEST(VideoTest, Run_Video_Inference) {
+  ModelRunner::Init();
+
+  std::string video_road = "D:/A_Qtprogram/Face_reco/test/Video";
+
+  std::vector<std::shared_ptr<VideoThreadCapture>> video_thread_list =
+      VideoStreamCreater::video_capture_create(video_road);
+
+  auto raw_ptr = video_thread_list[0].get();
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+
+  std::function<void(VideoThreadCapture *)> frameinference =
+      [](VideoThreadCapture *ptr) {
+        while (ptr->_running) {
+          if (!ptr->_running)
+            break;
+
+          ModelRunner::FrameInference_Video(ptr);
+          // 恢复这个 5ms！它其实是你整个视频流的“节拍器”
+          std::this_thread::sleep_for(std::chrono::milliseconds(39));
+        }
+        spdlog::info("Inference thread loop exited.");
+      };
+
+  std::function<void(VideoThreadCapture *)> featureinference =
+      [](VideoThreadCapture *ptr) {
+        while (ptr->_running) {
+          if (!ptr->_running)
+            break;
+
+          ModelRunner::FeatureInference_Video(ptr);
+
+          std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        }
+        spdlog::info("Feature inference thread loop exited.");
+      };
+
+  Thread_pool pool(raw_ptr);
+  pool.creat_pool(raw_ptr, frameinference, featureinference);
+
+  cv::Mat output;
+  bool window_created = false;
+
+  while (1) {
+    if (raw_ptr->_display_queue.try_pop(output)) {
+      if (!window_created) {
+        cv::namedWindow("Test Window", cv::WINDOW_AUTOSIZE);
+        window_created = true;
+      }
+      cv::imshow("Test Window", output);
+    }
+    if (cv::waitKey(1) == 27) {
+      break;
+    }
+  }
+
+  raw_ptr->stop();
+  raw_ptr->clear_queue();
+  cv::destroyAllWindows();
+}
+
+TEST(VideoTest, Get_Video_name) {
+
+  std::vector<std::string> filenames;
+
+  std::string path = "D:/A_Qtprogram/Face_reco/test/Video";
+
+  try {
+    // 检查路径是否存在且为目录
+    if (!fs::exists(path) || !fs::is_directory(path)) {
+      std::cerr << "无效的路径: " << path << std::endl;
+    }
+
+    // 遍历目录
+    for (const auto &entry : fs::directory_iterator(path)) {
+      if (entry.is_regular_file()) { // 只获取文件，排除子文件夹
+        // entry.path().filename() 返回 path 对象，需转为 string
+        filenames.push_back(entry.path().filename().string());
+      }
+    }
+  } catch (const fs::filesystem_error &e) {
+    std::cerr << "文件系统错误: " << e.what() << std::endl;
+  }
+
+  for (auto name : filenames) {
+    spdlog::info("The Video name is {}", name);
+  }
+}
+
+TEST(VideoTest, Get_Video_road) {
+  std::vector<std::string> filenames;
+
+  std::string path = "D:/A_Qtprogram/Face_reco/test/Video";
+
+  try {
+    // 检查路径是否存在且为目录
+    if (!fs::exists(path) || !fs::is_directory(path)) {
+      std::cerr << "无效的路径: " << path << std::endl;
+    }
+
+    // 遍历目录
+    for (const auto &entry : fs::directory_iterator(path)) {
+      if (entry.is_regular_file()) { // 只获取文件，排除子文件夹
+        // entry.path().filename() 返回 path 对象，需转为 string
+        filenames.push_back(entry.path().filename().string());
+      }
+    }
+  } catch (const fs::filesystem_error &e) {
+    std::cerr << "文件系统错误: " << e.what() << std::endl;
+  }
+
+  for (auto name : filenames) {
+    spdlog::info("The Video road is {}", name);
+  }
+}
 /* TEST(VideoTest, SCRFD_Video_test) {
   // --- 1. 准备阶段 ---
   Camera test_camera(1, "philips", "local", "left_below", true);
@@ -300,74 +419,6 @@ TEST(ThreadTest, Run_Inference) {
   cv::destroyAllWindows();
 }
 
-TEST(VideoTest, Run_Video_Inference) {
-  ModelRunner::Init();
-
-  std::string video_road = "D:/A_Qtprogram/Face_reco/test/Video/LCW.mp4";
-
-  std::vector<std::unique_ptr<VideoThreadCapture>> video_list;
-  video_list.emplace_back(std::make_unique<VideoThreadCapture>(video_road));
-
-  VideoThreadCapture *raw_ptr = video_list[0].get();
-
-  std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-
-  std::function<void(VideoThreadCapture *)> frameinference =
-      [](VideoThreadCapture *ptr) {
-        while (ptr->_running) {
-
-          if (!ptr->_running)
-            break;
-
-          ModelRunner::FrameInference_Video(ptr);
-          std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-
-        spdlog::info("Inference thread loop exited.");
-      };
-
-  std::function<void(VideoThreadCapture *)> featureinference =
-      [](VideoThreadCapture *ptr) {
-        while (ptr->_running) {
-
-          if (!ptr->_running)
-            break;
-
-          ModelRunner::FeatureInference_Video(ptr);
-          FaceUploader uploader;
-
-          uploader.configure("localhost", 8000, "", false);
-          std::this_thread::sleep_for(std::chrono::milliseconds(300));
-        }
-
-        spdlog::info("Inference thread loop exited.");
-      };
-
-  Thread_pool pool(video_list);
-  pool.creat_pool(video_list[0], frameinference, featureinference);
-
-  cv::Mat output;
-  bool window_created = false;
-  while (1) {
-    if (video_list[0]->_display_queue.try_pop(output)) {
-      // 只有在成功获取到帧时才显示
-      if (!window_created) {
-        cv::namedWindow("Test Window", cv::WINDOW_AUTOSIZE);
-        window_created = true;
-      }
-      cv::imshow("Test Window", output);
-    }
-
-    // 【关键点】waitKey(1) 用于刷新 OpenCV 窗口并处理事件
-    // 如果按下 ESC (ASCII 27)，退出循环
-    if (cv::waitKey(1) == 27) {
-      break;
-    }
-  }
-  video_list[0]->stop();
-  video_list.clear();
-  cv::destroyAllWindows();
-}
 
 TEST(Thread, S_video_read) {
   Camera test_camera(1, "philips", "local", "left_below", true);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Camera.h"
+#include "Config_Loader.h"
 #include "Inference.h"
 #include <condition_variable>
 #include <mutex>
@@ -58,7 +59,6 @@ public:
     return true;
   }
 
-  // 消费者调用：取出数据 (如果队列空了，返回 false)
   bool try_pop(T &value) {
     std::unique_lock<std::mutex> lock(_mutex);
 
@@ -196,7 +196,7 @@ public:
 
 class VideoThreadCapture {
 public:
-  VideoThreadCapture(std::string video_road, size_t size = 10)
+  VideoThreadCapture(std::string &video_road, size_t size = 10)
       : _video_road(video_road), _frame_queue(size), _display_queue(size),
         _faceinfo_queue(10), _feature_queue(10) {
     start();
@@ -258,7 +258,9 @@ public:
   std::thread _thread; // 管理线程生命周期
   std::atomic<bool> _running = false;
 
+  std::string video_name;
   std::string _video_road;
+
   QueueWithLock<std::vector<float>> _feature_queue;
   QueueWithLock<Info_from_SCRFD> _faceinfo_queue;
   QueueWithLock<cv::Mat> _frame_queue;
@@ -270,8 +272,8 @@ public:
   static std::vector<std::unique_ptr<ThreadCapture>>
   capture_create(std::vector<Camera> &camera_list);
 
-  static std::vector<std::unique_ptr<VideoStreamCreater>>
-  video_capture_create(std::vector<std::string> &video_list);
+  static std::vector<std::shared_ptr<VideoThreadCapture>>
+  video_capture_create(std::string &video_source_road);
 };
 
 class Thread_pool {

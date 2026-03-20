@@ -218,3 +218,31 @@ void Thread_pool::creat_pool(
     });
   }
 }
+
+std::vector<std::shared_ptr<VideoThreadCapture>>
+VideoStreamCreater::video_capture_create(std::string &video_source_road) {
+
+  std::vector<std::string> video_name_list =
+      Utils::get_video_file_name(video_source_road);
+
+  std::vector<std::string> video_road_list =
+      Utils::get_video_file(video_source_road);
+
+  std::vector<std::shared_ptr<VideoThreadCapture>> video_thread_list;
+
+  size_t count = video_road_list.size();
+
+  video_thread_list.reserve(count);
+  for (size_t i = 0; i < count; ++i) {
+    auto capture = std::make_shared<VideoThreadCapture>(video_road_list[i]);
+
+    capture->video_name = video_name_list[i];
+
+    capture->_video_road = video_road_list[i];
+
+    // 3. 移入 vector 中
+    video_thread_list.emplace_back(std::move(capture));
+  }
+
+  return video_thread_list;
+}

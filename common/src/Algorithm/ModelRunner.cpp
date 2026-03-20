@@ -252,8 +252,6 @@ void ModelRunner::FrameInference(ThreadCapture *cap) {
     }
 
     if (!cap->_display_queue.try_push(frame.clone())) {
-      spdlog::warn(
-          "ModelRunner::FrameInference:Display queue full, drop frame");
     }
   } else {
     spdlog::warn("ModelRunner::FrameInference: Fake Face on Cam {}",
@@ -272,7 +270,6 @@ void ModelRunner::FeatureInference(ThreadCapture *cap) {
 
     // 发送最终结果
     if (cap->_feature_queue.try_push(std::move(feature))) {
-      spdlog::warn("ModelRunner:Feature queue full, drop frame");
     }
 
     // spdlog::info("ModelRunner: Success get feature from Camera
@@ -392,13 +389,9 @@ void ModelRunner::FrameInference_Video(VideoThreadCapture *cap) {
                 cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
 
     if (!cap->_faceinfo_queue.try_push(info)) {
-      spdlog::warn("ModelRunner:Faceinfo queue full, drop frame");
     }
-  }
 
-  if (!cap->_display_queue.try_push(frame.clone())) {
-    spdlog::warn(
-        "ModelRunner::FrameInference_Video:Display queue full, drop frame");
+    cap->_display_queue.try_push(frame);
   }
 }
 
