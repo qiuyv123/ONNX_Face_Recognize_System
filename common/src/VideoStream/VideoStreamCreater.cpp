@@ -37,6 +37,12 @@ void ThreadCapture::renew_frame() {
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
   }
 
+  if (!is_opened) {
+    spdlog::error("Camera {} open failed after retries", _camera.name);
+    _running = false;
+    return;
+  }
+
   spdlog::info("Camera {} opened successfully", _camera.name);
   while (_running) {
     this->get_frame();
@@ -45,8 +51,8 @@ void ThreadCapture::renew_frame() {
 
       spdlog::error("The camera {} can't get frame!", _camera.name);
 
-      std::this_thread::sleep_for(std::chrono::milliseconds(10));
-      continue;
+      _running = false;
+      break;
     } else {
       // spdlog::info("The frame size {} x {}", _frame.cols, _frame.rows);
       this->_frame_queue.try_push(_frame);
@@ -75,19 +81,33 @@ cv::Mat VideoThreadCapture::get_frame() {
 void VideoThreadCapture::renew_frame() {
   _cap.open(_video_road);
 
+  if (!_cap.isOpened()) {
+    spdlog::error("Video file {} open failed", _video_road);
+    _running = false;
+    return;
+  }
+
+  double fps = _cap.get(cv::CAP_PROP_FPS);
+  if (fps <= 1.0 || fps > 240.0) {
+    fps = 25.0;
+  }
+  const auto frame_interval =
+      std::chrono::milliseconds(static_cast<int>(1000.0 / fps));
+
   spdlog::info("Video file {} opened successfully", _video_road);
   while (_running) {
     this->get_frame();
 
     if (_frame.empty()) {
 
-      spdlog::error("Can't get frame from {}", _video_road);
+      spdlog::info("Video file {} playback finished", _video_road);
       // 读取失败，短暂休眠避免 CPU 空转
-      std::this_thread::sleep_for(std::chrono::milliseconds(10));
-      continue;
+      _running = false;
+      break;
     } else {
       // spdlog::info("The frame size {} x {}", _frame.cols, _frame.rows);
       this->_frame_queue.try_push(_frame);
+      std::this_thread::sleep_for(frame_interval);
     }
   }
 
@@ -139,12 +159,12 @@ void Thread_pool::creat_pool(
   for (auto &thread : thread_list) {
     ThreadCapture *raw_ptr = thread;
 
-    boost::asio::post(*m_pool, [&, inference_func]() {
+    boost::asio::post(*m_pool, [raw_ptr, inference_func]() {
       inference_func(raw_ptr);
       spdlog::info("Inference Thread running in thread pool!");
     });
 
-    boost::asio::post(*m_pool, [&, inference_func]() {
+    boost::asio::post(*m_pool, [raw_ptr, inference_func]() {
       inference_func(raw_ptr);
       spdlog::info("Inference Thread running in thread pool!");
     });
@@ -155,20 +175,19 @@ void Thread_pool::creat_pool(
     std::vector<ThreadCapture *> &thread_list,
     std::function<void(ThreadCapture *)> frame_func,
     std::function<void(ThreadCapture *)> extract_func) {
-  size_t cameras = thread_list.size();
   size_t pool_size = 6;
   m_pool = std::make_unique<boost::asio::thread_pool>(pool_size);
 
   for (auto &thread : thread_list) {
     ThreadCapture *raw_ptr = thread;
 
-    boost::asio::post(*m_pool, [&, frame_func]() {
+    boost::asio::post(*m_pool, [raw_ptr, frame_func]() {
       frame_func(raw_ptr);
       spdlog::info("Inference Thread running in thread pool!");
     });
 
     for (int i = 0; i < 2; i++) {
-      boost::asio::post(*m_pool, [&, extract_func]() {
+      boost::asio::post(*m_pool, [raw_ptr, extract_func]() {
         extract_func(raw_ptr);
         spdlog::info("extract feature Thread running in thread pool!");
       });
@@ -184,13 +203,13 @@ void Thread_pool::creat_pool(
 
   ThreadCapture *raw_ptr = thread;
 
-  boost::asio::post(*m_pool, [&, frame_func]() {
+  boost::asio::post(*m_pool, [raw_ptr, frame_func]() {
     frame_func(raw_ptr);
     spdlog::info("Inference Thread running in thread pool!");
   });
 
   for (int i = 0; i < 2; i++) {
-    boost::asio::post(*m_pool, [&, extract_func]() {
+    boost::asio::post(*m_pool, [raw_ptr, extract_func]() {
       extract_func(raw_ptr);
       spdlog::info("extract feature Thread running in thread pool!");
     });
@@ -206,13 +225,13 @@ void Thread_pool::creat_pool(
 
   VideoThreadCapture *raw_ptr = thread;
 
-  boost::asio::post(*m_pool, [&, frame_func]() {
+  boost::asio::post(*m_pool, [raw_ptr, frame_func]() {
     frame_func(raw_ptr);
     spdlog::info("Inference Thread running in thread pool!");
   });
 
   for (int i = 0; i < 2; i++) {
-    boost::asio::post(*m_pool, [&, extract_func]() {
+    boost::asio::post(*m_pool, [raw_ptr, extract_func]() {
       extract_func(raw_ptr);
       spdlog::info("extract feature Thread running in thread pool!");
     });

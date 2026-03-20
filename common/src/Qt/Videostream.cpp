@@ -1,12 +1,17 @@
 #include "FaceRecoBackend.h"
 
+#include <QDateTime>
+
 void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
+  if (!cap || !_provider) {
+    spdlog::error("Backend::Stream_FaceReco: invalid capture or image provider");
+    return;
+  }
 
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
   std::function<void(ThreadCapture *)> frameinference = [](ThreadCapture *ptr) {
     while (ptr->_running) {
-
       if (!ptr->_running)
         break;
 
@@ -20,11 +25,12 @@ void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
   std::function<void(ThreadCapture *)> featureinference =
       [this](ThreadCapture *ptr) {
         while (ptr->_running) {
-
           if (!ptr->_running)
             break;
 
           ModelRunner::FeatureInference(ptr);
+          tryAutoCompare(ptr, QString::number(ptr->_camera.id),
+                         QString::fromStdString(ptr->_camera.location));
           std::this_thread::sleep_for(std::chrono::milliseconds(50));
         }
 
@@ -45,48 +51,57 @@ void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
         continue;
       }
 
+      updateFaceState(ModelRunner::SCRFD_get_face(frame));
+      drawRecognitionOverlay(frame);
+
       cv::cvtColor(frame, frame, cv::COLOR_BGR2RGB);
 
-      // --- 构造 QImage ---
       QImage img((const unsigned char *)frame.data, frame.cols, frame.rows,
                  frame.step, QImage::Format_RGB888);
 
       _provider->updateImage(img.copy());
-
       emit frameReady();
     } else {
-      // 如果队列空了，稍微睡一下，防止 CPU 100% 占用
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
   }
+
   pool.destroy_pool();
   spdlog::info("Backend::Stream_FaceReco:the thread pool is destoryed");
 }
 
 void FaceRecoBackend::Stream_Normalcamera(ThreadCapture *cap) {
+  if (!cap || !_provider) {
+    spdlog::error(
+        "Backend::Stream_Normalcamera: invalid capture or image provider");
+    return;
+  }
+
   cv::Mat frame;
 
   while (_isRunning && cap->_running) {
     cap->_cap.read(frame);
-
     if (frame.empty()) {
       continue;
     }
 
     cv::cvtColor(frame, frame, cv::COLOR_BGR2RGB);
 
-    // --- 构造 QImage ---
     QImage img((const unsigned char *)frame.data, frame.cols, frame.rows,
                frame.step, QImage::Format_RGB888);
 
     _provider->updateImage(img.copy());
-
     emit cameraReady();
   }
+
   cap->stop();
 }
 
 void FaceRecoBackend::Upload_Face(int userId, const QString userName) {
+  if (!_cap) {
+    spdlog::error("Upload_Face failed: camera capture is null");
+    return;
+  }
 
   bool expected = false;
   if (!_UploadisBusy.compare_exchange_strong(expected, true)) {
@@ -96,89 +111,92 @@ void FaceRecoBackend::Upload_Face(int userId, const QString userName) {
 
   struct BusyGuard {
     std::atomic<bool> &busy;
-    ~BusyGuard() { busy.store(false); } // 析构函数中自动恢复为 false
+    ~BusyGuard() { busy.store(false); }
   } guard{_UploadisBusy};
-  cv::Mat img;
 
+  cv::Mat img;
   if (!_cap->_cap.grab()) {
     spdlog::error("Failed to grab frame");
     return;
   }
 
   _cap->_cap.retrieve(img);
-
   if (img.empty()) {
     spdlog::error("Retrieved image is empty");
     return;
   }
 
   std::vector<SCRFD::FaceInfo> faceinfo = ModelRunner::SCRFD_get_face(img);
-
   if (faceinfo.empty()) {
     spdlog::error("No face detected in the image.");
-    return; // 提前退出，避免后续访问 [0]
+    return;
   }
 
   if (faceinfo[0].score < 0.5) {
     spdlog::error("No face");
     spdlog::error("Upload failed");
+    return;
+  }
+
+  std::string nameStr = userName.toStdString();
+  FaceVector facevector =
+      ModelRunner::ExtractUserFeature(img, userId, nameStr, faceinfo[0]);
+
+  _uploader.configure("localhost", 8000, "", false);
+  if (_uploader.upload_single(facevector)) {
+    spdlog::info("Upload success for User: {} (ID: {})", nameStr, userId);
   } else {
-    std::string nameStr = userName.toStdString();
-    FaceVector facevector =
-        ModelRunner::ExtractUserFeature(img, userId, nameStr, faceinfo[0]);
-
-    _uploader.configure("localhost", 8000, "", false);
-
-    if (_uploader.upload_single(facevector)) {
-      spdlog::info("Upload success for User: {} (ID: {})", nameStr, userId);
-    } else {
-      spdlog::error("Upload failed for User: {}", nameStr);
-    }
+    spdlog::error("Upload failed for User: {}", nameStr);
   }
 }
 
 void FaceRecoBackend::Compare_Face() {
-
-  bool expected = false;
-  if (!_UploadisBusy.compare_exchange_strong(expected, true)) {
-    spdlog::warn("Upload already in progress, ignoring click.");
+  if (!_cap) {
+    spdlog::error("Compare_Face failed: camera capture is null");
     return;
   }
 
-  struct BusyGuard {
-    std::atomic<bool> &busy;
-    ~BusyGuard() { busy.store(false); } // 析构函数中自动恢复为 false
-  } guard{_UploadisBusy};
   cv::Mat img;
-
   if (!_cap->_cap.grab()) {
     spdlog::error("Failed to grab frame");
     return;
   }
 
   _cap->_cap.retrieve(img);
-
   if (img.empty()) {
     spdlog::error("Retrieved image is empty");
     return;
   }
 
   std::vector<SCRFD::FaceInfo> faceinfo = ModelRunner::SCRFD_get_face(img);
-
   if (faceinfo.empty()) {
     spdlog::error("No face detected in the image.");
-    return; // 提前退出，避免后续访问 [0]
+    {
+      std::lock_guard<std::mutex> lock(_recognitionStateMutex);
+      _compareState = CompareState::NoFace;
+    }
+    return;
   }
 
   FaceVector facevector =
       ModelRunner::ExtractUserFeature(img, 1, "qiuyv", faceinfo[0]);
 
-  _uploader.configure("localhost", 8000, "", false);
-  _user = _uploader.accept_client_result(facevector);
-  emit userChanged();
+  bool expected = false;
+  if (!_UploadisBusy.compare_exchange_strong(expected, true)) {
+    spdlog::warn("Compare already in progress, ignoring click.");
+    return;
+  }
+
+  enqueueCompareTask(std::move(facevector.feature_vector),
+                     QString::number(_cap->_camera.id),
+                     QString::fromStdString(_cap->_camera.location));
 }
 
 void FaceRecoBackend::Video_Stream_FaceReco(VideoThreadCapture *video_cap) {
+  if (!video_cap) {
+    spdlog::error("Backend::Video_Stream_FaceReco: video capture is null");
+    return;
+  }
 
   std::function<void(VideoThreadCapture *)> frameinference =
       [](VideoThreadCapture *ptr) {
@@ -187,21 +205,19 @@ void FaceRecoBackend::Video_Stream_FaceReco(VideoThreadCapture *video_cap) {
             break;
 
           ModelRunner::FrameInference_Video(ptr);
-          // 恢复这个 5ms！它其实是你整个视频流的“节拍器”
           std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
         spdlog::info("Inference thread loop exited.");
       };
 
   std::function<void(VideoThreadCapture *)> featureinference =
-      [](VideoThreadCapture *ptr) {
+      [this](VideoThreadCapture *ptr) {
         while (ptr->_running) {
           if (!ptr->_running)
             break;
 
           ModelRunner::FeatureInference_Video(ptr);
-          // 如果这里是为了降低特征提取频率（比如每秒提取 3 次），保留 300ms
-          // 是可以的
+          tryAutoCompare(ptr, _currentVideoId, QStringLiteral("Local Video"));
           std::this_thread::sleep_for(std::chrono::milliseconds(300));
         }
         spdlog::info("Feature inference thread loop exited.");
@@ -209,9 +225,6 @@ void FaceRecoBackend::Video_Stream_FaceReco(VideoThreadCapture *video_cap) {
 
   Thread_pool pool(video_cap);
   pool.creat_pool(video_cap, frameinference, featureinference);
-
-  cv::Mat output;
-  bool window_created = false;
 
   while (_isRunning && video_cap->_running) {
     cv::Mat frame;
@@ -223,9 +236,11 @@ void FaceRecoBackend::Video_Stream_FaceReco(VideoThreadCapture *video_cap) {
         continue;
       }
 
+      updateFaceState(ModelRunner::SCRFD_get_face(frame));
+      drawRecognitionOverlay(frame);
+
       cv::cvtColor(frame, frame, cv::COLOR_BGR2RGB);
 
-      // --- 构造 QImage ---
       QImage img((const unsigned char *)frame.data, frame.cols, frame.rows,
                  frame.step, QImage::Format_RGB888);
 
@@ -233,36 +248,50 @@ void FaceRecoBackend::Video_Stream_FaceReco(VideoThreadCapture *video_cap) {
         _provider->updateImage(img.copy());
         emit videoframeReady();
       } else {
-        // 打印警告并跳过，绝不崩溃！
         spdlog::error(
-            "⚠️ _provider is nullptr! The UI is not ready to receive images.");
-        // std::this_thread::sleep_for(std::chrono::milliseconds(100)); //
-        // 可以稍微睡一下等 UI 准备好
+            "_provider is nullptr! The UI is not ready to receive images.");
       }
     } else {
-      // 如果队列空了，稍微睡一下，防止 CPU 100% 占用
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
   }
+
   pool.destroy_pool();
   spdlog::info("Backend::Stream_FaceReco:the thread pool is destoryed");
 
   video_cap->stop();
-  pool.destroy_pool();
-  spdlog::info("Backend::Stream_Video:the thread pool is destoryed");
+  spdlog::info("Backend::Stream_Video:the video capture is stopped");
 }
 
 void FaceRecoBackend::processRecognitionResult(int userId, std::string userName,
-                                               double confidence) {
+                                               double confidence,
+                                               const QString &sourceId,
+                                               const QString &sourceLocation) {
+  (void)userId;
+
   QString currentTime =
       QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss");
 
-  // 2. 准备其他数据
-  QString camId = QString::number(this->_cap->_camera.id); // 转换相机 ID
-  QString loc = QString::fromStdString(this->_cap->_camera.location);
+  QString camId =
+      _cap ? QString::number(this->_cap->_camera.id) : QString();
+  QString loc =
+      _cap ? QString::fromStdString(this->_cap->_camera.location) : QString();
   QString name = QString::fromStdString(userName);
 
-  QString status = (confidence > 0.8) ? "Access Granted" : "Access Denied";
+  if (!sourceId.isEmpty()) {
+    camId = sourceId;
+  }
+  if (!sourceLocation.isEmpty()) {
+    loc = sourceLocation;
+  }
 
+  QString status = (confidence > 0.8) ? "Access Granted" : "Access Denied";
   QString score = QString::number(confidence * 100, 'f', 2) + "%";
+
+  RecognitionHistoryRecord record{
+      currentTime.toStdString(), camId.toStdString(), loc.toStdString(),
+      name.toStdString(),       status.toStdString(), score.toStdString()};
+  appendHistoryRecord(record);
+
+  emit faceRecognized(currentTime, camId, loc, name, status, score);
 }

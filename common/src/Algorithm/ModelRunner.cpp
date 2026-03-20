@@ -1,9 +1,42 @@
+#include "Config_Loader.h"
 #include "Inference.h"
 #include "VideoStreamCreater.h"
 
+#include <filesystem>
 #include <opencv2/opencv.hpp>
 #include <vector>
 rerference_points refer_points;
+
+namespace {
+namespace fs = std::filesystem;
+
+fs::path find_project_root(const fs::path &start_path) {
+  fs::path current = start_path;
+
+  while (!current.empty()) {
+    if (fs::exists(current / "config" / "config.yaml")) {
+      return current;
+    }
+    if (current == current.root_path()) {
+      break;
+    }
+    current = current.parent_path();
+  }
+
+  return start_path;
+}
+
+std::string project_file(const fs::path &relative_path) {
+  const fs::path root = find_project_root(fs::current_path());
+  return (root / relative_path).string();
+}
+
+cv::Rect clip_face_rect(const cv::Size &frame_size, const cv::Rect2f &rect) {
+  const cv::Rect frame_bounds(0, 0, frame_size.width, frame_size.height);
+  const cv::Rect face_rect = rect;
+  return face_rect & frame_bounds;
+}
+} // namespace
 
 std::unique_ptr<SCRFD> ModelRunner::_scrfd = nullptr;
 std::unique_ptr<MiniFASNetV2> ModelRunner::_minifast = nullptr;
@@ -16,13 +49,11 @@ void ModelRunner::Init() {
 
   spdlog::info("Initializing models...");
 
-  std::string scrfd_path =
-      "D:/A_Qtprogram/Face_reco/models/Quantization/det_500m_int8.onnx";
-  std::string liveness_path = "D:/A_Qtprogram/Face_reco/models/Quantization/"
-                              "2.7_80x80_MiniFASNetV2_int8.onnx";
+  std::string scrfd_path = project_file("models/Quantization/det_500m_int8.onnx");
+  std::string liveness_path =
+      project_file("models/Quantization/2.7_80x80_MiniFASNetV2_int8.onnx");
 
-  std::string w600k_path = "D:/A_Qtprogram/Face_reco/models/Quantization/"
-                           "w600k_mbf_int8.onnx";
+  std::string w600k_path = project_file("models/Quantization/w600k_mbf_int8.onnx");
 
   try {
     // 在主线程中安全初始化
@@ -67,8 +98,7 @@ bool ModelRunner::liveness_detect(cv::Mat &frame, float Expectedscore) {
 
 std::vector<std::vector<cv::Point2f>>
 ModelRunner::get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face) {
-  std::string model_path =
-      "D:/A_Qtprogram/Face_reco/models/buffalo_s/2d106det.onnx";
+  std::string model_path = project_file("models/buffalo_s/2d106det.onnx");
 
   FeatureDet detect_f("features_detect", model_path);
 
@@ -82,9 +112,14 @@ ModelRunner::get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face) {
 
 std::vector<float> ModelRunner::w600k_get_feature(cv::Mat frame,
                                                   SCRFD::FaceInfo face) {
+  const cv::Rect safe_rect = clip_face_rect(frame.size(), face.rect);
+  if (safe_rect.width < 10 || safe_rect.height < 10) {
+    spdlog::warn("ModelRunner::w600k_get_feature: face rect too small after clipping");
+    return {};
+  }
 
   // spdlog::info("ModelRunner : Start get Feature!");
-  cv::Mat aligned_face = _w600k->AlignFace(frame(face.rect), face.landmarks,
+  cv::Mat aligned_face = _w600k->AlignFace(frame, face.landmarks,
                                            refer_points.align_reference_point);
 
   std::vector<Ort::Value> output_tensor = _w600k->RunInference(aligned_face);
@@ -97,6 +132,10 @@ std::vector<float> ModelRunner::w600k_get_feature(cv::Mat frame,
 FaceVector ModelRunner::ExtractUserFeature(cv::Mat frame, int id,
                                            std::string name,
                                            SCRFD::FaceInfo face) {
+  const cv::Rect safe_rect = clip_face_rect(frame.size(), face.rect);
+  if (safe_rect.width < 10 || safe_rect.height < 10) {
+    throw std::runtime_error("Face rect too small after clipping");
+  }
 
   cv::Mat aligned_face = _w600k->AlignFace(frame, face.landmarks,
                                            refer_points.align_reference_point);
@@ -177,12 +216,8 @@ void ModelRunner::StartInference(ThreadCapture *cap) {
   if (is_real_person) {
     for (const auto &face : faces) {
       // 1. 画框 (绿色)
-      cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
 
       // 2. 画置信度 (红色文字)
-      std::string score_text = cv::format("%.2f", face.score);
-      cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
-                  cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
     }
 
     cap->_display_queue.push(frame.clone());
@@ -208,17 +243,15 @@ void ModelRunner::FrameInference(ThreadCapture *cap) {
   std::vector<SCRFD::FaceInfo> faces = SCRFD_get_face(frame);
 
   bool is_real_person = liveness_detect(frame, 0.7);
-  std::string liveness_result;
-  if (is_real_person) {
-    liveness_result = "YES";
-  } else {
-    liveness_result = "NO";
-  }
 
   if (is_real_person) {
     for (const auto &face : faces) {
+      cv::Rect draw_rect = clip_face_rect(frame.size(), face.rect);
+      if (draw_rect.width > 1 && draw_rect.height > 1) {
+        cv::rectangle(frame, draw_rect, cv::Scalar(0, 255, 0), 2);
+      }
 
-      cv::Rect safe_rect = cv::Rect(0, 0, frame.cols, frame.rows);
+      cv::Rect safe_rect = clip_face_rect(frame.size(), face.rect);
 
       // 2. 可选：如果裁剪后太小，跳过
       if (safe_rect.width < 10 || safe_rect.height < 10) {
@@ -230,32 +263,24 @@ void ModelRunner::FrameInference(ThreadCapture *cap) {
       Info_from_SCRFD info;
       info.faceinfo = face;
 
-      cv::Mat roi = frame(safe_rect).clone();
-      info.frame = std::move(roi);
+      info.frame = frame.clone();
 
-      cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
 
       // 2. 画置信度 (红色文字)
-      std::string score_text = cv::format("%.2f", face.score);
 
-      cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
-                  cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
 
-      cv::putText(frame, liveness_result,
-                  cv::Point(face.rect.x + 50, face.rect.y - 5),
-                  cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
 
-      if (!cap->_faceinfo_queue.try_push(info)) {
+      if (!cap->_faceinfo_queue.try_push(std::move(info))) {
         spdlog::warn(
             "ModelRunner::FrameInference:Faceinfo queue full, drop frame");
       }
     }
-
-    if (!cap->_display_queue.try_push(frame.clone())) {
-    }
   } else {
     spdlog::warn("ModelRunner::FrameInference: Fake Face on Cam {}",
                  cap->_camera.id);
+  }
+
+  if (!cap->_display_queue.try_push(frame.clone())) {
   }
 }
 
@@ -301,12 +326,8 @@ void ModelRunner::StartInference_Video(VideoThreadCapture *cap) {
 
   for (const auto &face : faces) {
     // 1. 画框 (绿色)
-    cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
 
     // 2. 画置信度 (红色文字)
-    std::string score_text = cv::format("%.2f", face.score);
-    cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
-                cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
   }
 
   cap->_display_queue.push(frame.clone());
@@ -353,15 +374,10 @@ void ModelRunner::FrameInference_Video(VideoThreadCapture *cap) {
   std::vector<SCRFD::FaceInfo> faces = SCRFD_get_face(frame);
 
   bool is_real_person = liveness_detect(frame, 0.7);
-  std::string liveness_result;
   if (is_real_person) {
-    liveness_result = "YES";
-  } else {
-    liveness_result = "NO";
-  }
-  for (const auto &face : faces) {
+    for (const auto &face : faces) {
 
-    cv::Rect safe_rect = cv::Rect(0, 0, frame.cols, frame.rows);
+    cv::Rect safe_rect = clip_face_rect(frame.size(), face.rect);
 
     // 2. 可选：如果裁剪后太小，跳过
     if (safe_rect.width < 10 || safe_rect.height < 10) {
@@ -373,26 +389,21 @@ void ModelRunner::FrameInference_Video(VideoThreadCapture *cap) {
     Info_from_SCRFD info;
     info.faceinfo = face;
 
-    cv::Mat roi = frame(safe_rect).clone();
-    info.frame = std::move(roi);
+    info.frame = frame.clone();
 
-    cv::rectangle(frame, face.rect, cv::Scalar(0, 255, 0), 2);
 
     // 2. 画置信度 (红色文字)
-    std::string score_text = cv::format("%.2f", face.score);
 
-    cv::putText(frame, score_text, cv::Point(face.rect.x, face.rect.y - 5),
-                cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
 
-    cv::putText(frame, liveness_result,
-                cv::Point(face.rect.x + 50, face.rect.y - 5),
-                cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 0, 255), 2);
 
-    if (!cap->_faceinfo_queue.try_push(info)) {
+    if (!cap->_faceinfo_queue.try_push(std::move(info))) {
     }
-
-    cap->_display_queue.try_push(frame);
   }
+  } else {
+    spdlog::warn("ModelRunner::FrameInference_Video: Fake face");
+  }
+
+  cap->_display_queue.try_push(frame.clone());
 }
 
 void ModelRunner::draw_on(

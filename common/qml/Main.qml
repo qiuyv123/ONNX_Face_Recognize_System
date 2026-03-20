@@ -146,7 +146,7 @@ ApplicationWindow {
 
                 Rectangle {
                     width: 640; height: 480; color: "black"; border.color: "lime"
-                    Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false }
+                    Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false; source: "image://live/initial" }
                 }
                 RowLayout {
                  Layout.alignment: Qt.AlignHCenter  // 整行居中对齐
@@ -208,6 +208,14 @@ ApplicationWindow {
                     
                     model: ListModel {
                        id : historyModel
+                    }
+
+                    Component.onCompleted: {
+                        if (!backend || !backend.historyRecords)
+                            return
+                        for (let i = 0; i < backend.historyRecords.length; ++i) {
+                            historyModel.append(backend.historyRecords[i])
+                        }
                     }
 
                     delegate: Rectangle {
@@ -291,7 +299,7 @@ ApplicationWindow {
         Text {text:"人脸录入";color: "white"; font.pixelSize: 24;font.bold: true;Layout.alignment: Qt.AlignHCenter}
        Rectangle {
                     width: 640; height: 480; color: "black"; border.color: "lime"
-                    Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false }
+                    Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false; source: "image://live/initial" }
 
                       Connections {
                 target: backend
@@ -362,7 +370,7 @@ Component {
         Text {text:"视频推理";color: "white"; font.pixelSize: 24;font.bold: true;Layout.alignment: Qt.AlignHCenter}
        Rectangle {
                     width: 640; height: 480; color: "black"; border.color: "lime"
-                    Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false }
+                    Image { id: liveView; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false; source: "image://live/initial" }
 
                       Connections {
                 target: backend

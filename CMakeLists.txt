@@ -65,6 +65,7 @@ find_package(Boost REQUIRED COMPONENTS system)
 find_package(yaml-cpp CONFIG REQUIRED)
 find_package(OpenCV REQUIRED)
 find_package(GTest CONFIG REQUIRED)
+find_package(unofficial-sqlite3 CONFIG REQUIRED)
 
 # --- 3.1 查找 ONNX Runtime ---
 find_path(ONNXRUNTIME_INCLUDE_DIR 
@@ -133,6 +134,7 @@ target_link_libraries(FaceRecoCore PUBLIC
     ${OpenCV_LIBS}
     ${ONNXRUNTIME_LIBRARY}
     Boost::boost Boost::system
+    unofficial::sqlite3::sqlite3
 )
 
 # --- 5. 定义可执行文件 (appFace_reco) ---

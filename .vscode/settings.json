@@ -1,5 +1,4 @@
 {
-    "cmake.generator": "Ninja",
     "vcpkg.target.defaultTriplet": "x64-windows",
     "vcpkg.target.hostTriplet": "x64-windows",
     "vcpkg.target.useStaticLib": false,
@@ -80,4 +79,5 @@
         "titleBar.inactiveForeground": "#e7e7e799"
     },
     "peacock.color": "#215732"
+
 }

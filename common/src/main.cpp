@@ -1,6 +1,7 @@
 #include "Config_Loader.h"
 #include "FaceRecoBackend.h"
 
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDirIterator> // 新增：用于遍历资源
 #include <QGuiApplication>
@@ -9,6 +10,7 @@
 #include <QQmlContext>
 #include <QUrl>
 #include <filesystem>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -16,8 +18,27 @@ namespace fs = std::filesystem;
 #include "spdlog/sinks/stdout_color_sinks.h"
 #include "spdlog/spdlog.h"
 
+namespace {
+fs::path find_project_root(const fs::path &start_path) {
+  fs::path current = start_path;
+
+  while (!current.empty()) {
+    if (fs::exists(current / "config" / "config.yaml")) {
+      return current;
+    }
+    if (current == current.root_path()) {
+      break;
+    }
+    current = current.parent_path();
+  }
+
+  return start_path;
+}
+} // namespace
+
 void init_log() {
   try {
+    fs::create_directories("logs");
     auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
     console_sink->set_level(spdlog::level::info);
 
@@ -48,14 +69,14 @@ void printAllResources() {
 
 int main(int argc, char *argv[]) {
 
-  fs::path current_path = fs::current_path();
-
-  fs::path config_path = current_path / "config" / "config.yaml";
 
   // 如果用了 Quick Controls，设置 Style，防止默认为空
   qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
 
   QGuiApplication app(argc, argv);
+  const fs::path project_root =
+      find_project_root(fs::path(QCoreApplication::applicationDirPath().toStdString()));
+  const fs::path config_path = project_root / "config" / "config.yaml";
 
   init_log();
   spdlog::info("程序启动...");
@@ -65,11 +86,13 @@ int main(int argc, char *argv[]) {
   LiveImageProvider *liveImageProvider = new LiveImageProvider();
 
   try {
-    std::vector<Camera> camera_list;
-    Camera test_camera(1, "philips", "local", "left_below", true);
+    if (!fs::exists(config_path)) {
+      throw std::runtime_error("config/config.yaml not found");
+    }
 
-    std::string video_road = "D:/A_Qtprogram/Face_reco/test/Video";
-    camera_list.emplace_back(test_camera);
+    std::vector<Camera> camera_list =
+        ConfigLoader::yaml_camera_praser(config_path.string());
+    std::string video_road = (project_root / "test" / "Video").string();
 
     std::vector<std::unique_ptr<ThreadCapture>> thread_list =
         VideoStreamCreater::capture_create(camera_list);
@@ -78,7 +101,7 @@ int main(int argc, char *argv[]) {
         VideoStreamCreater::video_capture_create(video_road);
 
     backend = new FaceRecoBackend(liveImageProvider, std::move(thread_list),
-                                  std::move(video_thread_list));
+                                  std::move(video_thread_list), &app);
 
   } catch (const std::exception &e) {
     qCritical() << "❌ 初始化崩溃: " << e.what();

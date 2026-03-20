@@ -45,9 +45,6 @@ ConfigLoader::yaml_model_praser(std::string yaml_path) {
   try {
     YAML::Node config = YAML::LoadFile(yaml_path);
 
-    int list_index = 0;
-    int model_index = 0;
-
     if (config["models_path"]) {
       for (YAML::const_iterator group_it = config["models_path"].begin();
            group_it != config["models_path"].end(); ++group_it) {
@@ -81,6 +78,8 @@ ConfigLoader::yaml_model_praser(std::string yaml_path) {
   } catch (const std::exception &e) {
     std::cerr << "解析失败: " << e.what() << std::endl;
   }
+
+  return model_list;
 }
 
 std::vector<std::string> Utils::get_video_file_name(const std::string &path) {
