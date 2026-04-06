@@ -3,6 +3,7 @@
 #include "FaceEngine.h"
 
 #include <filesystem>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <opencv2/core.hpp>
 #include <opencv2/dnn.hpp>
@@ -186,6 +187,9 @@ private:
 
 public:
   static void Init();
+  static std::mutex _scrfdMutex;
+  static std::mutex _minifastMutex;
+  static std::mutex _w600kMutex;
 
   ~ModelRunner() { spdlog::info("ModelRunner is being destroyed!"); }
   static std::vector<SCRFD::FaceInfo> SCRFD_get_face(cv::Mat &frame);

@@ -3,16 +3,32 @@ cmake_minimum_required(VERSION 3.16)
 # 跨平台 Qt 路径配置
 # 优先级：CMake 参数 > 环境变量 > 默认路径
 if(NOT CMAKE_PREFIX_PATH)
-    if(WIN32)
-        set(CMAKE_PREFIX_PATH "$ENV{HOME}/Qt/6.8.3/msvc2022_64")
-    else()
-        set(CMAKE_PREFIX_PATH "$ENV{HOME}/Qt/6.8.3/gcc_64")
+    set(_qt_prefix_candidates "")
+    if(DEFINED ENV{QT_ROOT})
+        list(APPEND _qt_prefix_candidates "$ENV{QT_ROOT}")
     endif()
+    if(WIN32)
+        list(APPEND _qt_prefix_candidates "$ENV{HOME}/Qt/6.8.3/msvc2022_64")
+    else()
+        list(APPEND _qt_prefix_candidates
+            "$ENV{HOME}/Qt/6.8.3/gcc_64"
+            "$ENV{HOME}/Qt/6.8.3/gcc_arm64"
+            "/usr/lib/aarch64-linux-gnu/cmake"
+            "/usr/lib/cmake"
+            "/usr/local/lib/cmake")
+    endif()
+
+    foreach(_qt_prefix IN LISTS _qt_prefix_candidates)
+        if(_qt_prefix AND EXISTS "${_qt_prefix}")
+            list(APPEND CMAKE_PREFIX_PATH "${_qt_prefix}")
+        endif()
+    endforeach()
 endif()
 
 project(Face_reco VERSION 0.1 LANGUAGES CXX)
+include(CTest)
+option(FACE_RECO_BUILD_TESTS "Build Face_reco tests" ON)
 enable_testing()
-
 # 平台特定编译选项
 if(MSVC)
     add_compile_options(/Zc:__cplusplus /utf-8)
@@ -60,12 +76,26 @@ set(ORT_CUDA_ROOT "${ORT_ROOT}")
 
 # --- 3. 查找依赖包 ---
 # 关键：这里必须包含 Gui 和 Core，否则 QImage 报错
-find_package(Qt6 6.4 REQUIRED COMPONENTS Quick Gui Widgets Core)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Quick Gui Core)
 find_package(Boost REQUIRED COMPONENTS system)
-find_package(yaml-cpp CONFIG REQUIRED)
-find_package(OpenCV REQUIRED)
-find_package(GTest CONFIG REQUIRED)
-find_package(unofficial-sqlite3 CONFIG REQUIRED)
+find_package(yaml-cpp REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS
+    core
+    imgproc
+    imgcodecs
+    videoio
+    dnn
+    calib3d
+    highgui
+)
+
+find_package(unofficial-sqlite3 CONFIG QUIET)
+if(unofficial-sqlite3_FOUND)
+    set(FACE_RECO_SQLITE_TARGET unofficial::sqlite3::sqlite3)
+else()
+    find_package(SQLite3 REQUIRED)
+    set(FACE_RECO_SQLITE_TARGET SQLite::SQLite3)
+endif()
 
 # --- 3.1 查找 ONNX Runtime ---
 find_path(ONNXRUNTIME_INCLUDE_DIR 
@@ -105,10 +135,10 @@ add_library(FaceRecoCore STATIC
 
     "${SRC_DIR}/VideoStream/Cameras.cpp"
     "${SRC_DIR}/VideoStream/VideoStreamCreater.cpp"
-    "${SRC_DIR}/Qt/VideoStream.cpp"
+    "${SRC_DIR}/Qt/Videostream.cpp"
     "${SRC_DIR}/Web/FaceUploader.cpp"
 
-    "${SRC_DIR}/Database/RecordSQLite.cpp"
+    "${SRC_DIR}/DataBase/RecordSQLite.cpp"
     # 如果你把 FaceRecoBackend 写成了 .cpp，也要加在这里
     # "${SRC_DIR}/FaceRecoBackend.cpp" 
 )
@@ -134,7 +164,7 @@ target_link_libraries(FaceRecoCore PUBLIC
     ${OpenCV_LIBS}
     ${ONNXRUNTIME_LIBRARY}
     Boost::boost Boost::system
-    unofficial::sqlite3::sqlite3
+    ${FACE_RECO_SQLITE_TARGET}
 )
 
 # --- 5. 定义可执行文件 (appFace_reco) ---
@@ -174,7 +204,6 @@ target_link_libraries(appFace_reco PRIVATE
     Qt6::Core
     Qt6::Quick    # QML 引擎
     Qt6::Gui      # QImage 依赖
-    Qt6::Widgets  # 如果不用 Widgets 可以去掉
 )
 
 # --- 7. 安装与收尾 ---
@@ -194,6 +223,15 @@ install(TARGETS appFace_reco
 
 qt_finalize_executable(appFace_reco)
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test")
-    add_subdirectory(test)
+if(FACE_RECO_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test")
+    find_package(GTest CONFIG QUIET)
+    if(NOT GTest_FOUND)
+        find_package(GTest QUIET)
+    endif()
+    if(NOT GTest_FOUND)
+        message(WARNING "GTest not found, skip building tests")
+    else()
+        enable_testing()
+        add_subdirectory(test)
+    endif()
 endif()

@@ -35,7 +35,7 @@ TEST(Web, http_post) {
 }
 
 TEST(Web, Face_post) {
-  cv::Mat img = cv::imread("D:/A_Qtprogram/Face_reco/test/picture/1.jpg");
+  cv::Mat img = cv::imread("D:/A_Qtprogram/Face_reco/test/picture/HG.png");
   ModelRunner::Init();
   std::vector<SCRFD::FaceInfo> faceinfo = ModelRunner::SCRFD_get_face(img);
 
@@ -54,12 +54,16 @@ TEST(Web, Face_post) {
 }
 
 TEST(Web, _post) {
-  cv::Mat img = cv::imread("D:/A_Qtprogram/Face_reco/test/picture/1.jpg");
+  cv::Mat img = cv::imread("D:/A_Qtprogram/Face_reco/test/picture/HG.png");
+while(1){cv::imshow(img);
+  cv::waitkey(1);}
+  
+
   ModelRunner::Init();
   std::vector<SCRFD::FaceInfo> faceinfo = ModelRunner::SCRFD_get_face(img);
 
   FaceVector facevector =
-      ModelRunner::ExtractUserFeature(img, 1, "qiuyv", faceinfo[0]);
+      ModelRunner::ExtractUserFeature(img, 60, "huge", faceinfo[0]);
 
   FaceUploader uploader;
 

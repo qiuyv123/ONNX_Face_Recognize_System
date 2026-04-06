@@ -41,6 +41,9 @@ cv::Rect clip_face_rect(const cv::Size &frame_size, const cv::Rect2f &rect) {
 std::unique_ptr<SCRFD> ModelRunner::_scrfd = nullptr;
 std::unique_ptr<MiniFASNetV2> ModelRunner::_minifast = nullptr;
 std::unique_ptr<ExtractFeature> ModelRunner::_w600k = nullptr;
+std::mutex ModelRunner::_scrfdMutex;
+std::mutex ModelRunner::_minifastMutex;
+std::mutex ModelRunner::_w600kMutex;
 bool ModelRunner::_initialized = false;
 
 void ModelRunner::Init() {
@@ -69,6 +72,7 @@ void ModelRunner::Init() {
 }
 
 std::vector<SCRFD::FaceInfo> ModelRunner::SCRFD_get_face(cv::Mat &frame) {
+  std::lock_guard<std::mutex> lock(_scrfdMutex);
 
   std::vector<Ort::Value> output_tensors =
       _scrfd->RunInference(frame, 640, 640);
@@ -83,6 +87,7 @@ std::vector<SCRFD::FaceInfo> ModelRunner::SCRFD_get_face(cv::Mat &frame) {
 }
 
 bool ModelRunner::liveness_detect(cv::Mat &frame, float Expectedscore) {
+  std::lock_guard<std::mutex> lock(_minifastMutex);
 
   std::vector<Ort::Value> output_tensor = _minifast->RunInference(frame);
 
@@ -112,6 +117,7 @@ ModelRunner::get_face_featurepoint(cv::Mat &frame, SCRFD::FaceInfo &face) {
 
 std::vector<float> ModelRunner::w600k_get_feature(cv::Mat frame,
                                                   SCRFD::FaceInfo face) {
+  std::lock_guard<std::mutex> lock(_w600kMutex);
   const cv::Rect safe_rect = clip_face_rect(frame.size(), face.rect);
   if (safe_rect.width < 10 || safe_rect.height < 10) {
     spdlog::warn("ModelRunner::w600k_get_feature: face rect too small after clipping");
@@ -132,6 +138,7 @@ std::vector<float> ModelRunner::w600k_get_feature(cv::Mat frame,
 FaceVector ModelRunner::ExtractUserFeature(cv::Mat frame, int id,
                                            std::string name,
                                            SCRFD::FaceInfo face) {
+  std::lock_guard<std::mutex> lock(_w600kMutex);
   const cv::Rect safe_rect = clip_face_rect(frame.size(), face.rect);
   if (safe_rect.width < 10 || safe_rect.height < 10) {
     throw std::runtime_error("Face rect too small after clipping");
@@ -150,6 +157,7 @@ FaceVector ModelRunner::ExtractUserFeature(cv::Mat frame, int id,
 }
 
 bool ModelRunner::reco_result(cv::Mat &frame, cv::Mat current_frame) {
+  std::lock_guard<std::mutex> lock(_w600kMutex);
 
   float src_points[5][2] = {
       {38.2946f, 51.6963f}, // 左眼
@@ -294,7 +302,7 @@ void ModelRunner::FeatureInference(ThreadCapture *cap) {
     auto feature = w600k_get_feature(info.frame, info.faceinfo);
 
     // 发送最终结果
-    if (cap->_feature_queue.try_push(std::move(feature))) {
+    if (!cap->_feature_queue.try_push(std::move(feature))) {
     }
 
     // spdlog::info("ModelRunner: Success get feature from Camera
@@ -343,7 +351,7 @@ void ModelRunner::FeatureInference_Video(VideoThreadCapture *cap) {
     auto feature = w600k_get_feature(info.frame, info.faceinfo);
 
     // 发送最终结果
-    if (cap->_feature_queue.try_push(std::move(feature))) {
+    if (!cap->_feature_queue.try_push(std::move(feature))) {
       spdlog::warn(
           "ModelRunner::FeatureInference_Video:Feature queue full, drop frame");
     }

@@ -14,6 +14,8 @@
 #include <QSize>
 #include <QString>
 #include <QStringList>
+#include <QMetaObject>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -152,10 +154,15 @@ public:
       spdlog::warn("FaceRecoBackend initialized with empty video thread list!");
     }
 
-    pushWaitImage();
-    initHistoryStorage();
-    startCompareWorker();
-  }
+	    pushWaitImage();
+	    initHistoryStorage();
+	    startCompareWorker();
+        _compareLoopTimer.setInterval(3000);
+        _compareLoopTimer.setSingleShot(false);
+        connect(&_compareLoopTimer, &QTimer::timeout, this, [this]() {
+          triggerCompareForCurrentMode();
+        });
+	  }
 
   ~FaceRecoBackend() override {
     stopAllStreams();
@@ -164,9 +171,10 @@ public:
     _historyDb.close();
   }
 
-  void stopAllStreams() {
-    _isRunning = false;
-    resetRecognitionState();
+	  void stopAllStreams() {
+	    _isRunning = false;
+        _compareLoopTimer.stop();
+	    resetRecognitionState();
 
     if (_FacerecoThread.joinable() || _CameraThread.joinable()) {
       if (_cap) {
@@ -314,7 +322,16 @@ public:
   }
 
   Q_INVOKABLE void Compareface() {
-    Compare_Face();
+    if (_mode != StreamMode::CameraReco && _mode != StreamMode::VideoReco) {
+      spdlog::warn("Compare loop can only start in recognition mode");
+      return;
+    }
+
+    if (!_compareLoopTimer.isActive()) {
+      _compareLoopTimer.start();
+    }
+
+    triggerCompareForCurrentMode();
   }
 
   QVariantList cameraList() const { return _cameraList; }
@@ -385,7 +402,10 @@ public:
                                 double confidence,
                                 const QString &sourceId = QString(),
                                 const QString &sourceLocation = QString());
+  void applyCompareResult(Userresult result, const QString &sourceId,
+                          const QString &sourceLocation);
 
+  void triggerCompareForCurrentMode();
   void Compare_Face();
   void Upload_Face(int userId, const QString userName);
 
@@ -462,11 +482,14 @@ private:
           FaceVector facevector;
           facevector.feature_vector = std::move(task.feature);
 
-          _uploader.configure("localhost", 8000, "", false);
-          _user = _uploader.accept_client_result(facevector);
-          emit userChanged();
+          Userresult result;
+          {
+            std::lock_guard<std::mutex> uploaderLock(_uploaderMutex);
+            _uploader.configure("localhost", 8000, "", false);
+            result = _uploader.accept_client_result(facevector);
+          }
 
-          const bool matched = _user._id > 0;
+          const bool matched = result._id > 0;
           {
             std::lock_guard<std::mutex> lock(_recognitionStateMutex);
             _compareState = matched ? CompareState::MatchSuccess
@@ -474,9 +497,13 @@ private:
             _nextCompareAllowedAt = std::chrono::steady_clock::now() +
                                     std::chrono::seconds(3);
           }
-          processRecognitionResult(_user._id, _user._name,
-                                   matched ? 1.0 : 0.0, task.sourceId,
-                                   task.sourceLocation);
+          QMetaObject::invokeMethod(
+              this,
+              [this, result, sourceId = task.sourceId,
+               sourceLocation = task.sourceLocation]() mutable {
+                applyCompareResult(std::move(result), sourceId, sourceLocation);
+              },
+              Qt::QueuedConnection);
           _UploadisBusy.store(false);
         }
       });
@@ -676,6 +703,8 @@ private:
   std::chrono::steady_clock::time_point _firstFaceDetectedAt{};
   std::chrono::steady_clock::time_point _nextCompareAllowedAt{};
   std::mutex _recognitionStateMutex;
+  std::mutex _uploaderMutex;
+  QTimer _compareLoopTimer;
 };
 
 class FaceRecoParser : public QObject {

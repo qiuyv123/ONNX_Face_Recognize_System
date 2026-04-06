@@ -29,8 +29,6 @@ void FaceRecoBackend::Stream_FaceReco(ThreadCapture *cap) {
             break;
 
           ModelRunner::FeatureInference(ptr);
-          tryAutoCompare(ptr, QString::number(ptr->_camera.id),
-                         QString::fromStdString(ptr->_camera.location));
           std::this_thread::sleep_for(std::chrono::milliseconds(50));
         }
 
@@ -142,8 +140,14 @@ void FaceRecoBackend::Upload_Face(int userId, const QString userName) {
   FaceVector facevector =
       ModelRunner::ExtractUserFeature(img, userId, nameStr, faceinfo[0]);
 
-  _uploader.configure("localhost", 8000, "", false);
-  if (_uploader.upload_single(facevector)) {
+  bool uploadSuccess = false;
+  {
+    std::lock_guard<std::mutex> lock(_uploaderMutex);
+    _uploader.configure("localhost", 8000, "", false);
+    uploadSuccess = _uploader.upload_single(facevector);
+  }
+
+  if (uploadSuccess) {
     spdlog::info("Upload success for User: {} (ID: {})", nameStr, userId);
   } else {
     spdlog::error("Upload failed for User: {}", nameStr);
@@ -192,6 +196,55 @@ void FaceRecoBackend::Compare_Face() {
                      QString::fromStdString(_cap->_camera.location));
 }
 
+void FaceRecoBackend::triggerCompareForCurrentMode() {
+  if (_mode == StreamMode::CameraReco) {
+    if (!_cap) {
+      spdlog::error("Camera compare failed: camera capture is null");
+      return;
+    }
+
+    std::vector<float> feature;
+    if (!_cap->_feature_queue.try_pop(feature)) {
+      spdlog::warn("Camera compare skipped: no feature available");
+      return;
+    }
+
+    bool expected = false;
+    if (!_UploadisBusy.compare_exchange_strong(expected, true)) {
+      spdlog::warn("Compare already in progress, ignoring trigger.");
+      return;
+    }
+
+    enqueueCompareTask(std::move(feature), QString::number(_cap->_camera.id),
+                       QString::fromStdString(_cap->_camera.location));
+    return;
+  }
+
+  if (_mode != StreamMode::VideoReco) {
+    return;
+  }
+
+  if (!_video_cap) {
+    spdlog::error("Video compare failed: video capture is null");
+    return;
+  }
+
+  std::vector<float> feature;
+  if (!_video_cap->_feature_queue.try_pop(feature)) {
+    spdlog::warn("Video compare skipped: no feature available");
+    return;
+  }
+
+  bool expected = false;
+  if (!_UploadisBusy.compare_exchange_strong(expected, true)) {
+    spdlog::warn("Compare already in progress, ignoring trigger.");
+    return;
+  }
+
+  enqueueCompareTask(std::move(feature), _currentVideoId,
+                     QStringLiteral("Local Video"));
+}
+
 void FaceRecoBackend::Video_Stream_FaceReco(VideoThreadCapture *video_cap) {
   if (!video_cap) {
     spdlog::error("Backend::Video_Stream_FaceReco: video capture is null");
@@ -217,7 +270,6 @@ void FaceRecoBackend::Video_Stream_FaceReco(VideoThreadCapture *video_cap) {
             break;
 
           ModelRunner::FeatureInference_Video(ptr);
-          tryAutoCompare(ptr, _currentVideoId, QStringLiteral("Local Video"));
           std::this_thread::sleep_for(std::chrono::milliseconds(300));
         }
         spdlog::info("Feature inference thread loop exited.");
@@ -294,4 +346,15 @@ void FaceRecoBackend::processRecognitionResult(int userId, std::string userName,
   appendHistoryRecord(record);
 
   emit faceRecognized(currentTime, camId, loc, name, status, score);
+}
+
+void FaceRecoBackend::applyCompareResult(Userresult result,
+                                         const QString &sourceId,
+                                         const QString &sourceLocation) {
+  _user = std::move(result);
+  emit userChanged();
+
+  const bool matched = _user._id > 0;
+  processRecognitionResult(_user._id, _user._name, matched ? 1.0 : 0.0,
+                           sourceId, sourceLocation);
 }

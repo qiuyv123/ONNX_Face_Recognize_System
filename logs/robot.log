@@ -1,0 +1,27 @@
+[2026-04-04 17:48:01.874] [info] 程序启动...
+[2026-04-04 17:48:01.875] [info] ConfigLoader : success prase 2 Camera from yaml
+[2026-04-04 17:48:01.875] [info] camera notebook is disabled!
+[2026-04-04 17:48:01.875] [info] Decteted camera notebook,start creat Read thread
+[2026-04-04 17:48:01.875] [info] camera logic is disabled!
+[2026-04-04 17:48:01.876] [info] Decteted camera logic,start creat Read thread
+[2026-04-04 17:48:01.876] [info] Initializing models...
+[2026-04-04 17:48:01.877] [info] Attempting to create session on CPU...
+[2026-04-04 17:48:01.968] [info] Session created successfully.
+[2026-04-04 17:48:01.970] [info] The scrfd model is init successful!
+[2026-04-04 17:48:01.971] [info] Attempting to create session on CPU...
+[2026-04-04 17:48:02.001] [info] Session created successfully.
+[2026-04-04 17:48:02.002] [info] The liveness_det model is init successful!
+[2026-04-04 17:48:02.002] [info] Attempting to create session on CPU...
+[2026-04-04 17:48:02.036] [info] Session created successfully.
+[2026-04-04 17:48:02.037] [info] The w600k model is init successful!
+[2026-04-04 17:48:02.037] [info] Models initialized successfully.
+[2026-04-04 17:48:02.037] [info] This camera thread name is notebook
+[2026-04-04 17:48:02.037] [info] This Video thread name is HG.mp4
+[2026-04-04 17:48:02.242] [info] Video file D:/A_Qtprogram/Face_reco\test\Video\HG.mp4 opened successfully
+[2026-04-04 17:48:02.245] [info] Video file D:/A_Qtprogram/Face_reco\test\Video\LCW.mp4 opened successfully
+[2026-04-04 17:48:02.281] [info] Camera notebook opened successfully
+[2026-04-04 17:48:02.689] [info] Camera logic opened successfully
+[2026-04-04 17:48:16.587] [info] Video file D:/A_Qtprogram/Face_reco\test\Video\HG.mp4 capture thread stopped
+[2026-04-04 17:48:16.633] [info] Video file D:/A_Qtprogram/Face_reco\test\Video\LCW.mp4 capture thread stopped
+[2026-04-04 17:48:16.756] [info] Camera 0 capture thread stopped
+[2026-04-04 17:48:17.047] [info] Camera 1 capture thread stopped

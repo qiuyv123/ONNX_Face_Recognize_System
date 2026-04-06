@@ -14,6 +14,56 @@ ApplicationWindow {
 
 
     property string selectedCameraId: "CAM-001"
+    property string dialogMode: ""
+
+    Item {
+        id: customTitleBar
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 0
+    }
+
+    Dialog {
+        id: userInfoDialog
+        modal: true
+        anchors.centerIn: parent
+        title: dialogMode === "compare" ? "人脸比对" : "录入人脸"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            TextField {
+                id: userIdField
+                Layout.preferredWidth: 260
+                placeholderText: "用户ID"
+                visible: dialogMode !== "compare"
+            }
+
+            TextField {
+                id: userNameField
+                Layout.preferredWidth: 260
+                placeholderText: "姓名"
+                visible: dialogMode !== "compare"
+            }
+        }
+
+        onAccepted: {
+            if (dialogMode === "compare") {
+                backend.Compareface()
+            } else {
+                backend.Uploadface(Number(userIdField.text), userNameField.text)
+            }
+            userIdField.text = ""
+            userNameField.text = ""
+        }
+
+        onRejected: {
+            userIdField.text = ""
+            userNameField.text = ""
+        }
+    }
 
 
 
@@ -303,7 +353,7 @@ ApplicationWindow {
 
                       Connections {
                 target: backend
-                function oncameraReady() { liveView.source = "image://live/frame_" + Math.random() }
+                function onCameraReady() { liveView.source = "image://live/frame_" + Math.random() }
             }
                 }
      
@@ -326,7 +376,8 @@ ApplicationWindow {
 
     onClicked: {
         enabled = false; // 点击后立刻禁用
-        userInfoDialog.open();; 
+        dialogMode = "upload"
+        userInfoDialog.open()
         
         busyTimer.start(); 
     }
@@ -374,7 +425,7 @@ Component {
 
                       Connections {
                 target: backend
-                function onvideoframeReady() { liveView.source = "image://live/frame_" + Math.random() }
+                function onVideoframeReady() { liveView.source = "image://live/frame_" + Math.random() }
             }
                 }
      
@@ -397,7 +448,8 @@ Component {
 
     onClicked: {
         enabled = false; // 点击后立刻禁用
-        userInfoDialog.open();; 
+        dialogMode = "compare"
+        userInfoDialog.open()
         
         busyTimer.start(); 
     }
